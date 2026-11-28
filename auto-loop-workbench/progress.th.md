@@ -41,3 +41,16 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - เลข work: งานแก้นี้ใช้เลข 301 ไปแล้ว item ในแผนที่ติดเลข 301 (โครง package) จะใช้เลขว่างถัดไปคือ 302
   และ item ถัดๆ ไปในแผนใช้เลขว่างถัดไปตามลำดับ
 - ถัดไป: Work 302 โครง package (`create_app`, `/api/health`, CLI, กลุ่ม dependency เสริม, เทสต์ที่ข้ามเมื่อไม่มี FastAPI)
+
+### Work 302: โครงแพ็กเกจ workbench, Completed
+
+- ทำแล้ว: `formula_ultimate.workbench` (`create_app`, `GET /api/health`, mount UI แบบ static, CLI
+  `python -m formula_ultimate.workbench`), กลุ่ม dependency เสริม `workbench` ใน `pyproject.toml`,
+  `tests/test_workbench_health.py` (5 test, ข้ามเมื่อไม่มี FastAPI)
+- ผู้ทำ: Claude (งานเล็ก ไม่ได้ใช้ Codex)
+- Gate: 1 PASS, 2 PASS (`Ran 1174 tests`, `OK (skipped=11)`), 3 FAIL ตามคาด (`test_health` ผ่าน, 16 failure
+  ที่ studies/runs), 4 และ 5 ยังไม่ได้รัน
+- ปัญหา: Bash tool ของลูปบล็อกคำสั่งหลายขั้นตอน (`&&`, `$?`, `sed -i`, `kill`) ให้ใช้คำสั่งเดียวต่อครั้ง,
+  เครื่องมือ Write/Edit และสคริปต์ Python ใน `artifacts/` สำหรับ smoke test
+- บั๊ก: ไม่มีเปิดหรือปิด
+- ถัดไป: Work 303 study registry และ parameter schema (`/api/studies`, การแมป `full_race`)

@@ -53,3 +53,19 @@ Open and resolved problem reports for workbench work. Format:
   the next free number in order.
 - Next: Work 302 package skeleton (`create_app`, `/api/health`, CLI, optional
   dependency group, tests that skip without FastAPI).
+
+### Work 302: workbench package skeleton, Completed
+
+- Done: `formula_ultimate.workbench` (`create_app`, `GET /api/health`, static
+  UI mount, CLI `python -m formula_ultimate.workbench`), optional dependency
+  group `workbench` in `pyproject.toml`, `tests/test_workbench_health.py`
+  (5 tests, skip without FastAPI).
+- Who: Claude (small item, Codex not used).
+- Gates: 1 PASS, 2 PASS (`Ran 1174 tests`, `OK (skipped=11)`), 3 FAIL as
+  expected (`test_health` ok, 16 failures on studies/runs), 4 and 5 not reached.
+- Problems: the loop's Bash tool blocks compound commands (`&&`, `$?`,
+  `sed -i`, `kill`). Use one command per call, the Write/Edit tools, and a
+  Python script under `artifacts/` for server smoke tests.
+- Bugs: none opened or closed.
+- Next: Work 303 study registry and parameter schema (`/api/studies`,
+  `full_race` mapping).
