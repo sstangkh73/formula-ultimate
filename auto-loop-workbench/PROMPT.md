@@ -44,11 +44,21 @@ dependencies, with exact versions only (`npm --prefix ui install --save-exact
 5. Write its plan, `docs/work_logs/YYYY-MM-DD_NNN_<slug>-plan.md`, and the
    Thai companion `...-plan.th.md`, with status `In progress`, before changing
    code.
-6. Decide who does the work:
-   - **Codex:** well-bounded, self-contained, code-heavy tasks, such as a
-     module or component from a precise spec, or tests for a given function.
-   - **You:** design, dependency installation, debugging that needs the whole
-     picture, review, and small edits.
+6. Who does the work. **Owner rule (2026-11-29): Codex writes the code.**
+   - **Codex:** in every work item that adds or changes source code, UI code
+     or tests, Codex writes the first full implementation and its tests from
+     your spec. Split a large item into several Codex tasks rather than doing
+     it yourself.
+   - **You:** design and the spec for Codex, dependency installation, review
+     with `git diff`, follow-up fixes after review (small edits, or send the
+     fix back to Codex), debugging that needs the whole picture, work logs,
+     progress, docs and the commit.
+   - The only exception: `tools/codex.sh` fails or Codex cannot finish after
+     two attempts. Then you may write the code, and the result file, progress
+     entry and commit body must give the Codex log path and the error.
+   - `Done by:` names what Codex wrote and what you changed after review.
+     "Codex not used" is allowed only for items with no code change (docs,
+     plan or progress only) or for the exception above.
 7. A Codex task must be complete on its own, because Codex cannot see this
    conversation. Give it the files, the exact behaviour, the contract excerpt
    from `GOAL.md`, the constraints, and how to check the result. **Always
