@@ -283,3 +283,33 @@ Open and resolved problem reports for workbench work. Format:
   Run evaluations through `RunManager` so each has a `run_id`; reuse the
   sweep pattern (definition persisted, live view) but the optimizer must run
   sequentially in a background thread since each step depends on results.
+
+### Work 310: seeded optimizer, Completed
+
+- Done: `workbench/optimizer.py` (`OptimizationManager`,
+  `OptimizationValidationError`, budget 2 to 200, 1 to 8 variables; baseline,
+  seeded uniform exploration, then a (1+1) ES; every evaluation is a real run
+  through `RunManager`, persisted after each step under
+  `data_dir/optimizations/`; interrupted records reload as `failed`),
+  `POST /api/optimizations` (202), `GET /api/optimizations`,
+  `GET /api/optimizations/{id}`, `tests/test_workbench_optimizer.py`
+  (10 tests).
+- Who: Codex wrote the module, routes and tests from
+  `artifacts/codex310_task.md` (log `.loop/codex/20261129-025140.log`).
+  Claude reviewed, fixed the projected baseline not being stored or used
+  (caught before commit, so no problem report), and strengthened the tests.
+- Gates: 1 PASS, 2 PASS (`Ran 1262 tests`, `OK (skipped=11)`), 3 FAIL as
+  expected (`failures=1`; `test_optimizer` passes; only `test_assistant`
+  left). Gates 4 and 5 not reached.
+- Problems: Codex's sandbox could not run Python or git (`EPERM`); Claude
+  ran all tests. Spelling out every test case in the spec worked well.
+- Bugs: none opened or closed. The 308 bridge-test report stays open.
+- Next: Work 311 AI assistant (`POST /api/assistant/explain`; provider from
+  `FU_ASSISTANT_PROVIDER` (`fake`, `anthropic`), default `anthropic` when
+  `ANTHROPIC_API_KEY` is set, else 503 whose detail names
+  `ANTHROPIC_API_KEY`; model from `FU_ASSISTANT_MODEL`, default
+  `claude-sonnet-5-5`; suggestions validated against the study bounds;
+  `evidence_note` says suggestions are untested until run; unknown run 404).
+  Read the env vars per request (the acceptance test sets them after
+  `create_app`). Tests must not call the network: inject a fake client for
+  the `anthropic` provider.

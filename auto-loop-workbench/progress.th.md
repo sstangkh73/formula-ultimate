@@ -232,3 +232,27 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   baseline `best` ไม่แย่กว่า `baseline` คำขอเดิม → `best` เดิม) รันการประเมินผ่าน
   `RunManager` ให้มี `run_id` ใช้รูปแบบเดียวกับ sweep (เก็บนิยาม แสดงผลสด) แต่ optimizer
   ต้องรันตามลำดับใน background thread เพราะแต่ละขั้นขึ้นกับผลก่อนหน้า
+
+### Work 310: optimizer แบบกำหนด seed, Completed
+
+- ทำแล้ว: `workbench/optimizer.py` (`OptimizationManager`,
+  `OptimizationValidationError`, budget 2 ถึง 200, ตัวแปร 1 ถึง 8 ตัว; baseline,
+  การสำรวจแบบสุ่มสม่ำเสมอกำหนด seed แล้วเป็น (1+1) ES; ทุกการประเมินเป็นรันจริงผ่าน
+  `RunManager` เก็บถาวรหลังทุกขั้นใต้ `data_dir/optimizations/`; เรคคอร์ดที่ถูกขัดจังหวะ
+  โหลดใหม่เป็น `failed`), `POST /api/optimizations` (202), `GET /api/optimizations`,
+  `GET /api/optimizations/{id}`, `tests/test_workbench_optimizer.py` (10 เทสต์)
+- ผู้ทำ: Codex เขียนโมดูล route และเทสต์จาก `artifacts/codex310_task.md`
+  (log `.loop/codex/20261129-025140.log`) Claude รีวิว แก้ baseline ที่ถูกย้ายเข้ากล่อง
+  แต่ไม่ได้บันทึกหรือใช้ (พบก่อน commit จึงไม่มีรายงานปัญหา) และเสริมเทสต์
+- Gate: 1 PASS, 2 PASS (`Ran 1262 tests`, `OK (skipped=11)`), 3 FAIL ตามคาด
+  (`failures=1`; `test_optimizer` ผ่าน; เหลือเพียง `test_assistant`) ยังไม่ถึง Gate 4 และ 5
+- ปัญหา: sandbox ของ Codex รัน Python หรือ git ไม่ได้ (`EPERM`); Claude รันเทสต์ทั้งหมด
+  การระบุทุกกรณีเทสต์ในสเปกได้ผลดี
+- บั๊ก: ไม่มีการเปิดหรือปิด รายงาน bridge-test ของ 308 ยังเปิดอยู่
+- ถัดไป: Work 311 AI assistant (`POST /api/assistant/explain`; provider จาก
+  `FU_ASSISTANT_PROVIDER` (`fake`, `anthropic`) ค่าเริ่มต้น `anthropic` เมื่อมี
+  `ANTHROPIC_API_KEY` ไม่เช่นนั้น 503 ที่ detail ระบุ `ANTHROPIC_API_KEY`; model จาก
+  `FU_ASSISTANT_MODEL` ค่าเริ่มต้น `claude-sonnet-5-5`; ตรวจข้อเสนอกับขอบเขตของ study;
+  `evidence_note` บอกว่าข้อเสนอยังไม่ได้ทดสอบจนกว่าจะรัน; run ที่ไม่รู้จัก 404)
+  อ่าน env var ทุกคำขอ (acceptance test ตั้งค่าหลัง `create_app`) เทสต์ต้องไม่เรียกเครือข่าย:
+  ฉีด client ปลอมสำหรับ provider `anthropic`
