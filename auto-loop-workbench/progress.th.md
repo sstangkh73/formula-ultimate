@@ -26,8 +26,22 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - [Resolved] docs/problem_reports/2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md: `tests/test_workbench_runs.py::test_unmapped_study_fails_with_message` ยืนยันว่าการศึกษา `corridor_lap` จริงไม่มีโมเดล การเชื่อมโมเดลจึงทำให้ Gate 2 ล้ม และไฟล์ถูกป้องกัน (เกิดใน 3c471a7/Work 304, เซสชันของเจ้าของแก้เทสต์ใน 3327812, ปิดใน Work 306)
 
 - [Open] docs/problem_reports/2026-11-29_308_bridge-test-resolves-wsl-bash.md: `tests/test_workbench_loop_failover.py::CodexBridgeTest` รัน `shutil.which("bash")` ซึ่งใน environment ของ runner คือตัวเรียก WSL (`WindowsApps\bash.EXE`) ที่เปิด path แบบ Windows ไม่ได้ Gate 2 จึงล้มทุกครั้งที่ runner รัน verify (เกิดใน dbb2904/Work 307, ต้องให้เจ้าของแก้, เปิดใน Work 308)
+- [Open] docs/problem_reports/2026-11-29_312_bilingual-test-scans-ui-node-modules.md: `tests/test_repository_contract.py::test_every_english_markdown_has_a_thai_companion` สแกน `ui/node_modules` ที่ถูก gitignore และล้ม 177 subtest จาก README ของ vendor ทำให้ verify เต็มผ่านไม่ได้เมื่อติดตั้ง dependency ของ UI (ขัดกันระหว่าง 6b2d4cd และ a468cfd/Work 300; ต้องให้เจ้าของแก้; เปิดใน Work 312)
 
 ## ต้องให้มนุษย์ตัดสินใจ
+
+- **Gate 2 ล้มเมื่อมี `ui/node_modules` (เปิดใน Work 312)** ดูรายงาน 312
+  ข้อแนะนำ: เพิ่ม `"node_modules"` ใน `excluded_parts` ของ
+  `tests/test_repository_contract.py` junction ไม่ช่วย (Python 3.14 `rglob`
+  ตามเข้าไป) และ symlink จริงต้องใช้สิทธิ์ที่บัญชีนี้ไม่มี
+  **ขั้นตอนชั่วคราวทุกรอบจนกว่าจะแก้:** ก่อน Gate 1–2 รัน
+  `mv ui/node_modules artifacts/ui-node_modules-parked` แล้วรัน
+  `verify.ps1 -RegressionOnly` จากนั้น
+  `mv artifacts/ui-node_modules-parked ui/node_modules` แล้วรัน Gate 3
+  (`python -m unittest discover -s auto-loop-workbench/acceptance`) และ Gate 4
+  (`npm --prefix ui run build && npm --prefix ui run test`) โดยตรง หากพบ
+  `artifacts/ui-node_modules-parked` ตอนเริ่มรอบ ให้ย้ายกลับก่อน verify เต็ม
+  (และของ runner) จะยังล้ม Gate 2 จนกว่าเจ้าของจะแก้
 
 - **verify ของ runner ทำให้ Gate 2 ล้มที่เทสต์ Codex bridge (เปิดใน Work 308)**
   ดูรายงาน 308 ที่ยังเปิด เทสต์และ runner ได้รับการป้องกัน ทางเลือก: ให้เทสต์เลือก
@@ -279,3 +293,31 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   Vitest, dev dependency `@playwright/test`) design tokens ธีมมืด API client;
   FastAPI ให้บริการ `ui/dist` Claude ติดตั้งแพ็กเกจแบบระบุเวอร์ชันแน่นอนก่อน
   (`npm --prefix ui install --save-exact`) และ commit lockfile แล้ว Codex เขียนโค้ดแอปและเทสต์
+
+### Work 312: โครงเริ่มต้นของ UI, Completed (เริ่ม Phase 2)
+
+- ทำแล้ว: `ui/` ด้วย Vite 8.4.0, React 19.3.1, TypeScript 5.9.3, Vitest 5.1.2,
+  jsdom, Testing Library, `@playwright/test` 1.65.1 (เวอร์ชันแน่นอน commit
+  lockfile แล้ว); token ธีมมืดพร้อมตัวช่วยคำนวณ luminance แบบ WCAG และตัวแปร CSS
+  `--fu-*`; API client แบบมีชนิดข้อมูลครบทุก endpoint ใน `GOAL.md` (`ApiError`,
+  `pollUntilTerminal`); `App` ชั่วคราว (เลือก study, `claim-badge`, แสดง error
+  ของ API); Vitest 9 เทสต์; `tests/test_workbench_static_ui.py` (2 เทสต์
+  FastAPI เสิร์ฟ `ui/dist` โดยไม่บัง `/api`)
+- ผู้ทำ: Codex เขียนไฟล์ UI และเทสต์จาก `artifacts/codex312_task.md`
+  (log `.loop/codex/20261129-035014.log`) Claude ติดตั้งแพ็กเกจ รีวิว แก้ select
+  ของ study (มี option ว่างที่ disabled ทำให้ค่า option ไม่ใช่ study id ทั้งหมด)
+  และเขียนเอกสาร
+- Gate: 1 PASS, 2 PASS เฉพาะเมื่อย้าย `ui/node_modules` ออก (`Ran 1272 tests`,
+  `OK (skipped=11)`); เมื่อมีอยู่ Gate 2 ล้ม 177 subtest (ดู Bugs)
+  3 PASS (`Ran 14 tests`, `OK`) 4 PASS (build OK, `Tests 9 passed`)
+  5 ไม่ได้รัน (ยังไม่มี test id ของ shell)
+- ปัญหา: sandbox ของ Codex รัน vitest ไม่ได้ (`spawn EPERM`) เครื่องมือ Bash
+  ปฏิเสธ `$?` ในคำสั่ง ให้ใช้ `a && b` แทน
+- บั๊ก: เปิด `2026-11-29_312_bilingual-test-scans-ui-node-modules.md`
+- ถัดไป: Work 313 แผนแถว "310": CAD layout shell (app menu, quick access,
+  workspace switcher ที่มีปุ่ม `workspace-*` ห้าปุ่ม, ribbon ที่มี `ribbon-group`
+  ต่อ workspace, browser tree, viewport ที่มี svg, `view-cube`, `nav-bar`,
+  property panel, แท็บ bottom panel, timeline, status bar, splitter, shortcut)
+  อ่าน `auto-loop-workbench/acceptance/e2e/workbench.spec.ts` เพื่อดู test id
+  ที่แน่นอน แผนกำหนดไอคอนจาก Lucide: Claude ติดตั้ง `lucide-react`
+  (เวอร์ชันแน่นอน) ก่อน

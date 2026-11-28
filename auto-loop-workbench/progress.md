@@ -34,7 +34,23 @@ Open and resolved problem reports for workbench work. Format:
 
 - [Open] docs/problem_reports/2026-11-29_308_bridge-test-resolves-wsl-bash.md: `tests/test_workbench_loop_failover.py::CodexBridgeTest` runs `shutil.which("bash")`, which in the runner's environment is the WSL launcher (`WindowsApps\bash.EXE`) that cannot open a Windows path, so Gate 2 fails in every runner verify (introduced in dbb2904/Work 307, needs the owner; opened in Work 308)
 
+- [Open] docs/problem_reports/2026-11-29_312_bilingual-test-scans-ui-node-modules.md: `tests/test_repository_contract.py::test_every_english_markdown_has_a_thai_companion` scans the gitignored `ui/node_modules` and fails 177 subtests on vendored READMEs, so the full verify cannot pass once UI dependencies are installed (conflict between 6b2d4cd and a468cfd/Work 300; needs the owner; opened in Work 312)
+
 ## Needs a human decision
+
+- **Gate 2 fails whenever `ui/node_modules` exists (opened Work 312).** See
+  the open 312 report. Recommended: add `"node_modules"` to `excluded_parts`
+  in `tests/test_repository_contract.py`. Junctions do not help (Python 3.14
+  `rglob` follows them) and real symlinks need a privilege this account lacks.
+  **Interim procedure for every iteration until fixed:** before Gates 1–2 run
+  `mv ui/node_modules artifacts/ui-node_modules-parked`, run
+  `verify.ps1 -RegressionOnly`, then
+  `mv artifacts/ui-node_modules-parked ui/node_modules` and run Gate 3
+  (`python -m unittest discover -s auto-loop-workbench/acceptance`) and Gate 4
+  (`npm --prefix ui run build && npm --prefix ui run test`) directly. If you
+  find `artifacts/ui-node_modules-parked` at the start of an iteration, move
+  it back first. The full verify (and the runner's) will keep failing Gate 2
+  until the owner acts.
 
 - **Runner verify fails Gate 2 on the Codex bridge test (opened Work 308).**
   See the open 308 report. The test and the runner are protected. Options:
@@ -339,3 +355,32 @@ Open and resolved problem reports for workbench work. Format:
   dark theme, API client; FastAPI serves `ui/dist`. Claude installs the
   packages with exact versions first (`npm --prefix ui install --save-exact`)
   and commits the lockfile; Codex then writes the app code and tests.
+
+### Work 312: UI scaffold, Completed (Phase 2 started)
+
+- Done: `ui/` with Vite 8.4.0, React 19.3.1, TypeScript 5.9.3, Vitest 5.1.2,
+  jsdom, Testing Library, `@playwright/test` 1.65.1 (exact versions,
+  lockfile committed); dark theme tokens with WCAG luminance helper and
+  `--fu-*` CSS variables; typed API client for every `GOAL.md` endpoint
+  (`ApiError`, `pollUntilTerminal`); placeholder `App` (study select,
+  `claim-badge`, visible API errors); 9 Vitest tests;
+  `tests/test_workbench_static_ui.py` (2 tests, FastAPI serves `ui/dist`
+  without shadowing `/api`).
+- Who: Codex wrote the UI files and tests from `artifacts/codex312_task.md`
+  (log `.loop/codex/20261129-035014.log`). Claude installed packages,
+  reviewed, fixed the study select (it had a disabled empty placeholder
+  option, so not every option value was a study id) and wrote the docs.
+- Gates: 1 PASS, 2 PASS only with `ui/node_modules` parked (`Ran 1272 tests`,
+  `OK (skipped=11)`); with it present Gate 2 fails 177 subtests (see Bugs).
+  3 PASS (`Ran 14 tests`, `OK`). 4 PASS (build OK, `Tests 9 passed`).
+  5 not run (shell test ids not built yet).
+- Problems: Codex's sandbox cannot run vitest (`spawn EPERM`). The Bash tool
+  refuses `$?` in commands; use `a && b` instead.
+- Bugs: opened `2026-11-29_312_bilingual-test-scans-ui-node-modules.md`.
+- Next: Work 313, plan row "310": CAD layout shell (app menu, quick access,
+  workspace switcher with the five `workspace-*` buttons, ribbon with
+  `ribbon-group`s per workspace, browser tree, viewport with svg, `view-cube`,
+  `nav-bar`, property panel, bottom panel tabs, timeline, status bar,
+  splitters, shortcuts). Read `auto-loop-workbench/acceptance/e2e/workbench.spec.ts`
+  for the exact test ids. Plan says icons from Lucide: Claude installs
+  `lucide-react` (exact version) first.

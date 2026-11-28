@@ -1,0 +1,10 @@
+html, body, #root { height: 100%; margin: 0; }
+body {
+  background: #16181c;
+  background: var(--fu-bg);
+  color: var(--fu-text);
+  font-family: var(--fu-ui);
+  overflow-x: hidden;
+}
+* { box-sizing: border-box; }
+.fu-num { font-family: var(--fu-mono); font-variant-numeric: tabular-nums; }

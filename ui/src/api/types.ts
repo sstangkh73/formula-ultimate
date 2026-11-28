@@ -1,0 +1,24 @@
+export type Direction = 'minimize' | 'maximize';
+export type RunStatus = 'queued' | 'running' | 'completed' | 'failed' | 'invalid';
+
+export interface Health { status: string; service?: string; version?: string; claim_level?: string; [key: string]: unknown }
+export interface MetricSpec { name: string; label: string; unit: string; direction: Direction }
+export interface ParameterSpec { name: string; label: string; unit: string; default: number; minimum: number; maximum: number; group: string; description: string }
+export interface Study { study_id: string; title: string; model?: string; model_version?: string; claim_level: string; description?: string; known_limits?: string[]; primary_metric: string; metrics: MetricSpec[]; parameters: ParameterSpec[] }
+export interface Circuit { circuit_id: string; name: string; lap_length_m: number; race_laps: number; [key: string]: unknown }
+export interface Corridor { corridor_id: string; closed_loop: boolean; points: [number, number][]; [key: string]: unknown }
+export interface RunRecord { run_id: string; study_id: string; status: RunStatus; outcome?: string; parameters?: Record<string, number>; seed?: number; metrics?: Record<string, number | null>; claim_level?: string; replay?: Record<string, unknown>; result_sha256?: string; error?: string | null; [key: string]: unknown }
+export interface RunSummary { run_id: string; study_id: string; status: RunStatus; [key: string]: unknown }
+export interface TelemetryChannel { unit: string; values: number[] }
+export interface Telemetry { time_s: number[]; channels: Record<string, TelemetryChannel> }
+export interface CompareResult { metrics: Record<string, { unit: string; values: number[]; delta_from_first: number[] }> }
+export interface Setup { setup_id?: string; name: string; study_id: string; parameters: Record<string, number>; [key: string]: unknown }
+export interface SweepRequest { study_id: string; base_parameters: Record<string, number>; axes: { name: string; values: number[] }[]; seed: number }
+export interface SweepResult { sweep_id?: string; status: string; metric: string; points: { parameters: Record<string, number>; run_id: string; status: RunStatus; metric_value: number | null }[]; [key: string]: unknown }
+export interface OptimizationRequest { study_id: string; base_parameters: Record<string, number>; variables: { name: string; minimum: number; maximum: number }[]; budget: number; seed: number }
+export interface OptimizationResult { optimization_id?: string; status: string; metric: string; direction: Direction; baseline: { parameters: Record<string, number>; metric_value: number | null }; best: { parameters: Record<string, number>; metric_value: number | null; run_id: string }; evaluations: { parameters: Record<string, number>; metric_value: number | null; run_id: string }[]; [key: string]: unknown }
+export interface AssistantSuggestion { parameter: string; value: number; rationale: string }
+export interface AssistantResponse { provider: string; text: string; suggestions: AssistantSuggestion[]; evidence_note?: string }
+
+export const TERMINAL_STATUSES: RunStatus[] = ['completed', 'failed', 'invalid'];
+export function isTerminal(status: string): status is RunStatus { return TERMINAL_STATUSES.includes(status as RunStatus); }
