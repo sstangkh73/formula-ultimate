@@ -448,3 +448,35 @@ Open and resolved problem reports for workbench work. Format:
   highlighted, from run metrics such as `maximum_abs_energy_residual_j`),
   Console tab, Replay tab with `replay` metadata and the 64-hex
   `result_sha256`. Shows the last completed run.
+
+### Work 315: telemetry charts, Residuals, Console and Replay tabs, Completed
+
+- Done: `ui/src/results/` (telemetry helpers, `TelemetryChart` with channel
+  checkboxes, one SVG strip per channel, shared cursor and readout, lap/end
+  markers; `ResidualsPanel` with UI display tolerances J 1.0, m 1e-3,
+  rad 1e-6, 1 1e-6, labelled as not a validation criterion; `ReplayPanel`
+  with full `result_sha256`), wired into `BottomPanel` and `Shell` (result
+  run = last terminal run, one `getTelemetry` per finished run, errors in
+  the tab and Console). 11 new Vitest tests (45 total).
+- Who: Codex wrote it (`artifacts/codex315_task.md`, log
+  `.loop/codex/20261129-055128.log`) and the review fixes
+  (`artifacts/codex315_fix.md`, log `.loop/codex/20261129-055733.log`:
+  crash when a later run lacks a selected channel, duplicate telemetry
+  fetch, failing test query, missing integration test, one-line JSX).
+  Claude specified, reviewed, added a missing `afterEach(cleanup)`, wrote
+  the docs. Codex also edited `ui/src/api/types.ts` (type-only) despite the
+  spec; accepted.
+- Gates: 1 PASS, 2 PASS with `ui/node_modules` parked (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (build OK,
+  `Tests 45 passed`). 5 not run.
+- Problems: one UI test run (right after moving `ui/node_modules` back)
+  showed `1 failed | 44 passed`, name not captured; 11 later runs passed.
+  If it recurs, capture the output to `artifacts/` and treat it as a flaky
+  test bug (suspect a `waitFor` 1 s timeout on a cold cache). Codex's vitest
+  still cannot spawn (`EPERM`); always run the tests yourself. Commands
+  with `$?`, `&` or `for` loops need approval; write output to files instead.
+- Bugs: none opened or closed.
+- Next: Work 316, plan row "313": Circuit workspace with catalogue cards
+  (`GET /api/circuits`) and a 2D `track-map` (svg with a `path`) from
+  `GET /api/corridors` polylines, and the `corridor_lap` car path (`x_m`,
+  `y_m` telemetry) coloured by speed. Read e2e spec for `track-map` use.

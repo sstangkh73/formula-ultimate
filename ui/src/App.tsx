@@ -4,7 +4,7 @@ import type { Study } from './api/types';
 import { Shell } from './shell/Shell';
 
 type Client = Pick<ReturnType<typeof createApiClient>, 'listStudies'> &
-  Partial<Pick<ReturnType<typeof createApiClient>, 'createRun' | 'getRun'>>;
+  Partial<Pick<ReturnType<typeof createApiClient>, 'createRun' | 'getRun' | 'getTelemetry'>>;
 
 export function App({ client = api, pollIntervalMs }: { client?: Client; pollIntervalMs?: number }) {
   const [studies, setStudies] = useState<Study[]>([]);

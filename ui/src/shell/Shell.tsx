@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { HelpCircle } from 'lucide-react';
-import type { Study } from '../api/types';
+import { isTerminal, type RunRecord, type Study } from '../api/types';
+import type { Telemetry } from '../api/types';
 import { defaultDraft, parseParameterValue, parseSeed } from '../params/validation';
 import type { RunClient } from '../run/useRunManager';
 import { useRunManager } from '../run/useRunManager';
@@ -18,6 +19,13 @@ import { Viewport } from './Viewport';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import type { WorkspaceId } from './workspaces';
 import './shell.css';
+
+export type TelemetryState = {
+  runId: string;
+  state: 'loading' | 'ready' | 'error' | 'unavailable';
+  telemetry?: Telemetry;
+  error?: string;
+};
 
 interface ShellProps {
   studies: Study[];
@@ -46,6 +54,51 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
     [],
   );
   const { runs, activeRunId, statusText, error: runError, busy, start, stop } = useRunManager(runClient, { log, pollIntervalMs });
+  const resultRun = useMemo(() => [...runs].reverse().find((entry) => isTerminal(entry.status) && entry.record), [runs]);
+  const runClientRef = useRef(runClient);
+  runClientRef.current = runClient;
+  const [telemetry, setTelemetry] = useState<TelemetryState | undefined>();
+  useEffect(() => {
+    if (!resultRun?.record) {
+      setTelemetry(undefined);
+      return;
+    }
+    const record: RunRecord = resultRun.record;
+    if (record.status !== 'completed') {
+      setTelemetry({
+        runId: record.run_id,
+        state: 'unavailable',
+        error: record.error ?? 'run did not complete',
+      });
+      return;
+    }
+    const getTelemetry = runClientRef.current.getTelemetry;
+    if (!getTelemetry) {
+      setTelemetry({
+        runId: record.run_id,
+        state: 'unavailable',
+        error: 'telemetry API not available',
+      });
+      return;
+    }
+    let current = true;
+    setTelemetry({ runId: record.run_id, state: 'loading' });
+    getTelemetry(record.run_id)
+      .then((loaded) => {
+        if (current) {
+          setTelemetry({ runId: record.run_id, state: 'ready', telemetry: loaded });
+        }
+      })
+      .catch((reason: unknown) => {
+        if (!current) return;
+        const message = reason instanceof Error ? reason.message : String(reason);
+        setTelemetry({ runId: record.run_id, state: 'error', error: message });
+        log(`Telemetry error: ${message}`);
+      });
+    return () => {
+      current = false;
+    };
+  }, [log, resultRun?.run_id, resultRun?.status]);
   useEffect(() => {
     if (!study) {
       setDraft({});
@@ -162,7 +215,7 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
             onResize={setBottomHeight}
             label="Bottom panel height"
           />
-          <BottomPanel logs={logs} />
+          <BottomPanel logs={logs} record={resultRun?.record ?? null} telemetry={telemetry} />
           <Timeline />
         </div>
         <Splitter

@@ -7,10 +7,10 @@ export interface ParameterSpec { name: string; label: string; unit: string; defa
 export interface Study { study_id: string; title: string; model?: string; model_version?: string; claim_level: string; description?: string; known_limits?: string[]; primary_metric: string; metrics: MetricSpec[]; parameters: ParameterSpec[] }
 export interface Circuit { circuit_id: string; name: string; lap_length_m: number; race_laps: number; [key: string]: unknown }
 export interface Corridor { corridor_id: string; closed_loop: boolean; points: [number, number][]; [key: string]: unknown }
-export interface RunRecord { run_id: string; study_id: string; status: RunStatus; outcome?: string; parameters?: Record<string, number>; seed?: number; metrics?: Record<string, number | null>; claim_level?: string; replay?: Record<string, unknown>; result_sha256?: string; error?: string | null; [key: string]: unknown }
+export interface RunRecord { run_id: string; study_id: string; status: RunStatus; outcome?: string; parameters?: Record<string, number>; seed?: number; metrics?: Record<string, number | null | string>; residuals?: Record<string, number | null | string> | null; claim_level?: string; replay?: Record<string, unknown>; result_sha256?: string; error?: string | null; [key: string]: unknown }
 export interface RunSummary { run_id: string; study_id: string; status: RunStatus; [key: string]: unknown }
-export interface TelemetryChannel { unit: string; values: number[] }
-export interface Telemetry { time_s: number[]; channels: Record<string, TelemetryChannel> }
+export interface TelemetryChannel { unit: string; values: Array<number | null> }
+export interface Telemetry { time_s: number[]; channels: Record<string, TelemetryChannel>; downsampled?: boolean; source_point_count?: number }
 export interface CompareResult { metrics: Record<string, { unit: string; values: number[]; delta_from_first: number[] }> }
 export interface Setup { setup_id?: string; name: string; study_id: string; parameters: Record<string, number>; [key: string]: unknown }
 export interface SweepRequest { study_id: string; base_parameters: Record<string, number>; axes: { name: string; values: number[] }[]; seed: number }

@@ -384,3 +384,32 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   ของการรัน เช่น `maximum_abs_energy_residual_j`), แท็บ Console, แท็บ Replay
   พร้อมเมตาดาต้า `replay` และ `result_sha256` 64 หลักฐานสิบหก แสดงการรันที่เสร็จ
   ล่าสุด
+
+### Work 315: กราฟเทเลเมทรี แท็บ Residuals, Console และ Replay, Completed
+
+- ทำแล้ว: `ui/src/results/` (ตัวช่วยเทเลเมทรี, `TelemetryChart` ที่มี checkbox
+  เลือกช่อง แถบ SVG หนึ่งแถบต่อช่อง cursor ร่วมและช่องอ่านค่า เครื่องหมายรอบ/จุดจบ;
+  `ResidualsPanel` ที่ใช้ค่าเผื่อสำหรับแสดงผลของ UI คือ J 1.0, m 1e-3, rad 1e-6,
+  1 1e-6 และมีป้ายว่าไม่ใช่เกณฑ์การตรวจสอบความถูกต้อง; `ReplayPanel` ที่แสดง
+  `result_sha256` เต็ม) ต่อเข้ากับ `BottomPanel` และ `Shell` (การรันที่แสดงผล =
+  การรันล่าสุดที่จบแล้ว เรียก `getTelemetry` หนึ่งครั้งต่อการรันที่จบ ข้อผิดพลาด
+  แสดงในแท็บและ Console) ทดสอบ Vitest ใหม่ 11 ตัว (รวม 45)
+- ผู้ทำ: Codex เขียน (`artifacts/codex315_task.md`, log
+  `.loop/codex/20261129-055128.log`) และแก้หลังรีวิว (`artifacts/codex315_fix.md`,
+  log `.loop/codex/20261129-055733.log`: ล่มเมื่อการรันถัดไปไม่มีช่องที่เลือก,
+  ดึงเทเลเมทรีซ้ำ, query ของเทสต์ที่ล้ม, เทสต์ integration ที่ขาด, JSX บรรทัดเดียว)
+  Claude เขียน spec รีวิว เพิ่ม `afterEach(cleanup)` ที่ขาด และเขียนเอกสาร Codex
+  แก้ `ui/src/api/types.ts` (เฉพาะชนิด) ทั้งที่ spec ห้าม ยอมรับแล้ว
+- Gate: 1 PASS, 2 PASS เมื่อย้าย `ui/node_modules` ออก (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (build OK,
+  `Tests 45 passed`) 5 ไม่ได้รัน
+- ปัญหา: การรันเทสต์ UI หนึ่งครั้ง (ทันทีหลังย้าย `ui/node_modules` กลับ) แสดง
+  `1 failed | 44 passed` ไม่ได้เก็บชื่อ การรันอีก 11 ครั้งผ่านทั้งหมด ถ้าเกิดอีก
+  ให้เก็บผลไว้ใน `artifacts/` และถือเป็นบั๊กเทสต์ไม่เสถียร (สงสัย `waitFor` หมดเวลา
+  1 วินาทีเมื่อแคชเย็น) vitest ของ Codex ยัง spawn ไม่ได้ (`EPERM`) ต้องรันเทสต์เอง
+  เสมอ คำสั่งที่มี `$?`, `&` หรือ `for` ต้องขออนุมัติ ให้เขียนผลลงไฟล์แทน
+- บั๊ก: ไม่มีการเปิดหรือปิด
+- ถัดไป: Work 316 แผนแถว "313": Circuit workspace ที่มีการ์ดแคตตาล็อก
+  (`GET /api/circuits`) และ `track-map` 2 มิติ (svg ที่มี `path`) จาก polyline ของ
+  `GET /api/corridors` และเส้นทางรถของ `corridor_lap` (เทเลเมทรี `x_m`, `y_m`)
+  ระบายสีตามความเร็ว อ่านการใช้ `track-map` ใน e2e spec

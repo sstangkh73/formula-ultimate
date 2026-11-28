@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { RunRecord } from '../api/types';
+import type { RunRecord, Telemetry } from '../api/types';
 import { isTerminal } from '../api/types';
 import { pollUntilTerminal } from '../api/client';
 
 export type RunClient = {
   createRun?: (body: { study_id: string; parameters: Record<string, number>; seed: number }) => Promise<RunRecord>;
   getRun?: (id: string) => Promise<RunRecord>;
+  getTelemetry?: (id: string) => Promise<Telemetry>;
 };
 
 export type RunEntry = {
