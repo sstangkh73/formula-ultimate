@@ -30,7 +30,7 @@ Open and resolved problem reports for workbench work. Format:
 `- [Open|Resolved] docs/problem_reports/<file>.md: one line (introduced in <hash>/Work NNN, fixed in Work MMM)`
 
 - [Resolved] docs/problem_reports/2026-11-28_301_workbench-loop-ignores-agent-login-failure.md: the runner kept iterating and ran verify while `claude -p` could not log in (introduced in a468cfd/Work 300, fixed in Work 301)
-- [Open] docs/problem_reports/2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md: `tests/test_workbench_runs.py::test_unmapped_study_fails_with_message` asserts that the real `corridor_lap` study has no model mapping, so mapping it breaks Gate 2; the file is protected (introduced in 3c471a7/Work 304, fix needs a human, planned as Work 306)
+- [Resolved, Work 306; test changed by the owner session in 3327812] docs/problem_reports/2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md: `tests/test_workbench_runs.py::test_unmapped_study_fails_with_message` asserts that the real `corridor_lap` study has no model mapping, so mapping it breaks Gate 2; the file is protected (introduced in 3c471a7/Work 304, fix needs a human, planned as Work 306)
 
 ## Needs a human decision
 
@@ -191,3 +191,35 @@ Open and resolved problem reports for workbench work. Format:
 - Numbering: 307 is taken by this item. Work 306 (the `corridor_lap`
   executor) is still free and comes next; after it, use the next free number
   (308).
+
+### Work 306: `corridor_lap` executor, Completed
+
+- Done: `run_corridor_lap_study`, `corridor_lap_inputs` and the cached model
+  chain in `workbench/executors.py`; `EXECUTORS["corridor_lap"]` is mapped;
+  `tests/test_workbench_corridor_lap.py` (7 tests). The 306 problem report is
+  resolved.
+- Who: Codex wrote the executor and tests from Claude's spec
+  (`artifacts/codex306_task.md`, log `.loop/codex/20261129-011952.log`).
+  Claude reviewed the diff, fixed the zero-gain test (the model gives DNF
+  `differential_branch_overspeed`, not `corridor_departure`) and the HTTP
+  status check (201 or 202), and wrote the docs and the commit.
+- Gates: 1 PASS, 2 PASS (`Ran 1240 tests`, `OK (skipped=11)`), 3 FAIL as
+  expected (`failures=7`, down from 9; all are 404s from setups, compare,
+  sweeps, optimizer and assistant). The `corridor_lap` subtests pass. Gates 4
+  and 5 not reached.
+- Problems: Codex's sandbox cannot write the test run directory, so it
+  marked the item `Stopped` and wrote result files of its own. Claude deleted
+  them and reran the tests outside the sandbox. Tell Codex in future specs not
+  to write work logs or change plan status, and to report sandbox-blocked tests
+  as "not run".
+- Earlier verify (`last-verify.txt`, 01:16): `test_bridge_has_quota_exit_code`
+  failed with `/bin/bash: ...codex.sh: No such file or directory`. It did not
+  reproduce in either verify run this iteration. The likely cause is that
+  `bash` resolved to the WSL launcher in that runner environment. If it comes
+  back, open a bug report (the test is protected, so the fix is to the
+  environment or needs the owner).
+- `codex.sh` usage: pass a short task that points to a spec file under
+  `artifacts/`. The Bash tool rejects `"$(cat file)"`.
+- Bugs: resolved `2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md`.
+- Next: Work 308 setups (save/list, persisted) and run comparison
+  (`POST/GET /api/setups`, `GET /api/compare`). 307 is taken.

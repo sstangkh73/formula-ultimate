@@ -11,12 +11,16 @@ manager records it as ``failed``.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import copy
+import json
+from functools import lru_cache
 import math
 from typing import Any, Callable, Mapping
 
 from formula_ultimate.workbench.studies import (
     CIRCUIT_CATALOG_PATH,
     FULL_RACE_CIRCUIT_ID,
+    REPOSITORY_ROOT,
     StudySpec,
     full_race_inputs,
 )
@@ -317,6 +321,244 @@ def run_digital_race_study(study: StudySpec, parameters: Mapping[str, float], se
     )
 
 
+CORRIDOR_LAP_CONFIG_PATH = (
+    REPOSITORY_ROOT / "config" / "vehicle" / "integrated_level0_lap_gate_v1.json"
+)
+CORRIDOR_LAP_VEHICLE_ROOT = REPOSITORY_ROOT / "config" / "vehicle"
+CORRIDOR_LAP_PARAMETERS = (
+    "throttle",
+    "heading_gain",
+    "cross_track_gain_rad_per_m",
+    "maximum_steer_angle_rad",
+    "initial_lateral_error_m",
+    "initial_heading_error_rad",
+    "time_step_s",
+    "timeout_s",
+)
+
+
+@lru_cache(maxsize=1)
+def _corridor_lap_static_chain():
+    from formula_ultimate.physics.corridor import load_corridors
+    from formula_ultimate.simulation.closed_loop_corridor_controller import (
+        load_closed_loop_controller_config,
+    )
+    from formula_ultimate.simulation.coupled_planar_differential import load_coupled_planar_config
+    from formula_ultimate.simulation.differential_drive_coupling import load_differential_drive_config
+    from formula_ultimate.simulation.integrated_lap_gate import (
+        load_integrated_lap_gate_config,
+    )
+    from formula_ultimate.simulation.powertrain_dynamics import load_powertrain_config
+    from formula_ultimate.simulation.planar_support_gate import (
+        load_support_gate_config,
+        materialize_architecture_variant,
+    )
+    from formula_ultimate.simulation.sprung_body_vertical_coupling import load_sprung_body_vertical_config
+    from formula_ultimate.simulation.transient_suspension_coupling import load_transient_suspension_config
+    from formula_ultimate.simulation.linkage_motion_ratio import (
+        apply_linkage_motion_ratios,
+        load_linkage_motion_ratio_config,
+    )
+
+    raw = json.loads(CORRIDOR_LAP_CONFIG_PATH.read_text(encoding="utf-8"))
+    vehicle_root = CORRIDOR_LAP_VEHICLE_ROOT
+    controller_raw = json.loads((vehicle_root / raw["controller_source"]).read_text(encoding="utf-8"))
+    linkage_raw = json.loads((vehicle_root / raw["linkage_source"]).read_text(encoding="utf-8"))
+    vertical_raw = json.loads(
+        (vehicle_root / linkage_raw["sprung_body_vertical_source"]).read_text(encoding="utf-8")
+    )
+    transient_raw = json.loads(
+        (vehicle_root / vertical_raw["transient_suspension_source"]).read_text(encoding="utf-8")
+    )
+    coupled_raw = json.loads(
+        (vehicle_root / transient_raw["coupled_planar_source"]).read_text(encoding="utf-8")
+    )
+    differential_raw = json.loads(
+        (vehicle_root / coupled_raw["differential_source"]).read_text(encoding="utf-8")
+    )
+    variant_raw = json.loads(
+        (vehicle_root / differential_raw["architecture_variant_source"]).read_text(encoding="utf-8")
+    )
+    base_raw = json.loads(
+        (vehicle_root / variant_raw["base_architecture_source"]).read_text(encoding="utf-8")
+    )
+    support_raw = json.loads(
+        (vehicle_root / differential_raw["support_gate_source"]).read_text(encoding="utf-8")
+    )
+    powertrain_raw = json.loads(
+        (vehicle_root / differential_raw["powertrain_source"]).read_text(encoding="utf-8")
+    )
+    architecture = materialize_architecture_variant(base_raw, variant_raw)
+    support = load_support_gate_config(support_raw)
+    powertrain = load_powertrain_config(powertrain_raw)
+    differential = load_differential_drive_config(
+        differential_raw,
+        powertrain=powertrain,
+        architecture_raw=architecture,
+        support_config=support,
+    )
+    coupled = load_coupled_planar_config(
+        coupled_raw,
+        differential=differential,
+        architecture_raw=architecture,
+        support_config=support,
+    )
+    transient = load_transient_suspension_config(
+        transient_raw, coupled=coupled, architecture_raw=architecture
+    )
+    vertical = load_sprung_body_vertical_config(
+        vertical_raw, transient=transient, architecture_raw=architecture
+    )
+    controller_source = load_closed_loop_controller_config(controller_raw)
+    linkage = apply_linkage_motion_ratios(
+        load_linkage_motion_ratio_config(linkage_raw), vertical
+    )
+    corridor_path = (vehicle_root / controller_raw["corridor_source"]).resolve()
+    corridors = {item.corridor_id: item for item in load_corridors(corridor_path)}
+    config = load_integrated_lap_gate_config(raw, controller_source=controller_source)
+    return raw, config, linkage.transformed_vertical, powertrain, corridors[config.corridor_id], controller_source
+
+
+def corridor_lap_inputs(parameters: Mapping[str, float], seed: int) -> dict[str, Any]:
+    """Map workbench parameters to the deterministic integrated lap model."""
+    from formula_ultimate.simulation.integrated_lap_gate import load_integrated_lap_gate_config
+
+    del seed
+    base_raw, _, vertical, powertrain, corridor, controller_source = _corridor_lap_static_chain()
+    raw = copy.deepcopy(base_raw)
+    for name in CORRIDOR_LAP_PARAMETERS:
+        raw["lap"][name] = float(parameters[name])
+    config = load_integrated_lap_gate_config(raw, controller_source=controller_source)
+    return {
+        "config": config,
+        "vertical": vertical,
+        "powertrain": powertrain,
+        "corridor": corridor,
+        "raw": raw,
+    }
+
+
+def run_corridor_lap_study(
+    study: StudySpec, parameters: Mapping[str, float], seed: int
+) -> StudyResult:
+    from formula_ultimate.simulation.integrated_lap_gate import (
+        IntegratedLapGateError,
+        run_integrated_lap_gate,
+    )
+
+    try:
+        inputs = corridor_lap_inputs(parameters, seed)
+        result = run_integrated_lap_gate(
+            inputs["config"],
+            inputs["vertical"],
+            inputs["powertrain"],
+            inputs["corridor"],
+            sample_stride=1,
+        )
+    except IntegratedLapGateError as exc:
+        raise ModelInputError(f"{type(exc).__name__}: {exc}") from exc
+
+    config = inputs["config"]
+    records = result.trace
+    corridor = inputs["corridor"]
+    normal = (-math.sin(corridor.start_heading_rad), math.cos(corridor.start_heading_rad))
+    initial_x = corridor.start_x_m + config.controller.initial_lateral_error_m * normal[0]
+    initial_y = corridor.start_y_m + config.controller.initial_lateral_error_m * normal[1]
+    first = records[0] if records else None
+
+    time_s = [0.0] + [record.vertical.time_s for record in records]
+    x_values = [initial_x]
+    y_values = [initial_y]
+    speed_values = [first.spatial_distance_m / config.time_step_s if first else 0.0]
+    progress_values = [0.0]
+    cross_track_values = [config.controller.initial_lateral_error_m]
+    steer_values = [first.command.applied_steer_rad if first else 0.0]
+    travel_values = [0.0]
+    load_values = [
+        min((contact.actual_normal_load_n for contact in first.vertical.contacts), default=0.0)
+        if first
+        else 0.0
+    ]
+    energy_values = [0.0]
+    for record in records:
+        heading = record.projection.desired_heading_rad
+        error = record.projection.cross_track_error_m
+        x_values.append(record.projection.x_m - error * math.sin(heading))
+        y_values.append(record.projection.y_m + error * math.cos(heading))
+        speed_values.append(record.spatial_distance_m / config.time_step_s)
+        progress_values.append(record.unwrapped_progress_m)
+        cross_track_values.append(error)
+        steer_values.append(record.command.applied_steer_rad)
+        travel_values.append(max((abs(c.suspension_end_m) for c in record.vertical.contacts), default=0.0))
+        load_values.append(min((c.actual_normal_load_n for c in record.vertical.contacts), default=0.0))
+        energy_values.append(record.vertical.total_global_relative_energy_residual)
+
+    channels = {
+        "x_m": {"unit": "m", "values": x_values},
+        "y_m": {"unit": "m", "values": y_values},
+        "speed_mps": {"unit": "m/s", "values": speed_values},
+        "progress_m": {"unit": "m", "values": progress_values},
+        "cross_track_error_m": {"unit": "m", "values": cross_track_values},
+        "applied_steer_rad": {"unit": "rad", "values": steer_values},
+        "maximum_abs_suspension_travel_m": {"unit": "m", "values": travel_values},
+        "minimum_normal_load_n": {"unit": "N", "values": load_values},
+        "total_global_relative_energy_residual": {"unit": "1", "values": energy_values},
+    }
+    invalid = result.status == "failed" or result.outcome == "invalid"
+    error = None
+    if invalid:
+        error = f"terminal reason: {result.terminal_reason}"
+        if result.maximum_total_global_relative_energy_residual > config.energy_relative_tolerance:
+            error += (
+                "; energy residual "
+                f"{result.maximum_total_global_relative_energy_residual} exceeds tolerance "
+                f"{config.energy_relative_tolerance}"
+            )
+    metrics = {
+        "lap_time_s": _finite_or_none(result.elapsed_time_s if result.outcome == "finished" else None),
+        "maximum_abs_cross_track_error_m": _finite_or_none(result.maximum_abs_cross_track_error_m),
+        "maximum_abs_heading_error_rad": _finite_or_none(result.maximum_abs_heading_error_rad),
+        "steering_saturation_count": _finite_or_none(float(result.steering_saturation_count)),
+        "maximum_abs_suspension_travel_m": _finite_or_none(result.maximum_abs_suspension_travel_m),
+        "maximum_relative_energy_residual": _finite_or_none(result.maximum_total_global_relative_energy_residual),
+        "credited_progress_m": _finite_or_none(result.credited_progress_m),
+        "minimum_actual_normal_load_n": _finite_or_none(result.minimum_actual_normal_load_n),
+    }
+    replay = {
+        "model": study.model,
+        "model_version": result.model_version,
+        "protocol_id": result.protocol_id,
+        "corridor_id": result.corridor_id,
+        "time_step_s": config.time_step_s,
+        "timeout_s": config.timeout_s,
+        "model_result_sha256": result.result_sha256,
+        "executed_steps": result.executed_steps,
+        "terminal_reason": result.terminal_reason,
+        "sample_stride": 1,
+        "controller_enabled": True,
+        "deterministic_model": True,
+    }
+    finish = result.finish
+    residuals = {
+        "maximum_total_global_relative_energy_residual": result.maximum_total_global_relative_energy_residual,
+        "energy_relative_tolerance": config.energy_relative_tolerance,
+        "maximum_abs_progress_spatial_residual_m": result.maximum_abs_progress_spatial_residual_m,
+        "finish_position_closure_residual_m": finish.position_closure_residual_m if finish else None,
+        "finish_heading_closure_residual_rad": finish.heading_closure_residual_rad if finish else None,
+    }
+    return StudyResult(
+        status="invalid" if invalid else "completed",
+        outcome=result.outcome,
+        reason=result.terminal_reason,
+        metrics=metrics,
+        replay=replay,
+        time_s=time_s,
+        channels=channels,
+        error=error,
+        residuals=residuals,
+    )
+
+
 def _not_mapped(study: StudySpec, parameters: Mapping[str, float], seed: int) -> StudyResult:
     raise StudyNotMappedError(
         f"study {study.study_id} has a parameter schema but no model mapping yet"
@@ -328,5 +570,5 @@ Executor = Callable[[StudySpec, Mapping[str, float], int], StudyResult]
 EXECUTORS: dict[str, Executor] = {
     "full_race": run_full_race_study,
     "digital_race": run_digital_race_study,
-    "corridor_lap": _not_mapped,
+    "corridor_lap": run_corridor_lap_study,
 }

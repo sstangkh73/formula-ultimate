@@ -2,7 +2,7 @@
 
 ต้นฉบับภาษาอังกฤษ: `2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md`
 
-Status: Open (ต้องให้มนุษย์ตัดสินใจ; หมายเลขงานแก้ไขที่วางแผนไว้คือ 306)
+Status: Resolved (Work 306; เซสชันของเจ้าของแก้เทสต์ใน `3327812`)
 
 ## ปัญหา
 
@@ -63,3 +63,12 @@ Work 305 เตรียมตัวรัน `corridor_lap` ก่อนลง�
 หลังแก้ `python -m unittest tests.test_workbench_runs` ต้องยังตรวจว่าการศึกษาที่ไม่มี
 โมเดลจบด้วย `failed` พร้อมข้อความ "no model mapping" และ subtest
 `corridor_lap` ของ Gate 3 ต้องผ่านเมื่อลงทะเบียน executor แล้ว
+
+## การแก้ไข (Work 306)
+
+เลือกทางที่ 1 เซสชันของเจ้าของโครงการแก้เทสต์ใน `3327812` ให้ฉีด executor ตัวแทน
+`not_mapped` ของตัวเอง จึงไม่อ้างถึงการแมปของการศึกษาจริงอีก จากนั้น Work 306
+ลงทะเบียน `run_corridor_lap_study` เป็น `EXECUTORS["corridor_lap"]` โดยไม่แตะเทสต์นั้น
+หลักฐาน: `python -m unittest tests.test_workbench_runs` ยังตรวจเส้นทาง "no model
+mapping" และผ่าน และ `tests/test_workbench_corridor_lap.py` (ใหม่) ครอบคลุมการศึกษาที่
+แมปแล้ว ดู `docs/work_logs/2026-11-29_306_workbench-corridor-lap-executor-result.md`

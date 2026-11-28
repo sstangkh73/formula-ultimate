@@ -23,7 +23,7 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 `- [Open|Resolved] docs/problem_reports/<file>.md: หนึ่งบรรทัด (เกิดใน <hash>/Work NNN, แก้ใน Work MMM)`
 
 - [Resolved] docs/problem_reports/2026-11-28_301_workbench-loop-ignores-agent-login-failure.md: runner วนรอบและรัน verify ต่อทั้งที่ `claude -p` login ไม่ได้ (เกิดใน a468cfd/Work 300, แก้ใน Work 301)
-- [Open] docs/problem_reports/2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md: `tests/test_workbench_runs.py::test_unmapped_study_fails_with_message` ยืนยันว่าการศึกษา `corridor_lap` จริงไม่มีโมเดล การเชื่อมโมเดลจึงทำให้ Gate 2 ล้ม และไฟล์ถูกป้องกัน (เกิดใน 3c471a7/Work 304, ต้องให้มนุษย์แก้, วางแผนเป็น Work 306)
+- [Resolved] docs/problem_reports/2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md: `tests/test_workbench_runs.py::test_unmapped_study_fails_with_message` ยืนยันว่าการศึกษา `corridor_lap` จริงไม่มีโมเดล การเชื่อมโมเดลจึงทำให้ Gate 2 ล้ม และไฟล์ถูกป้องกัน (เกิดใน 3c471a7/Work 304, เซสชันของเจ้าของแก้เทสต์ใน 3327812, ปิดใน Work 306)
 
 ## ต้องให้มนุษย์ตัดสินใจ
 
@@ -155,3 +155,29 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   เมื่อหมดทั้งสอง runner รอจนถึงเวลารีเซ็ตที่เร็วที่สุดแล้วทำต่อ เทสต์: `tests/test_workbench_loop_failover.py`
 - ผู้ทำ: Claude (session แบบโต้ตอบกับเจ้าของโปรเจกต์)
 - เลข work: item นี้ใช้เลข 307 Work 306 (ตัวรัน `corridor_lap`) ยังว่างและทำต่อเป็นลำดับถัดไป หลังจากนั้นใช้เลขว่างถัดไป (308)
+
+### Work 306: ตัวรัน `corridor_lap`, Completed
+
+- ทำแล้ว: `run_corridor_lap_study`, `corridor_lap_inputs` และการโหลดลำดับโมเดลแบบแคช
+  ใน `workbench/executors.py`; แมป `EXECUTORS["corridor_lap"]` แล้ว;
+  `tests/test_workbench_corridor_lap.py` (7 เทสต์) ปิดรายงานปัญหา 306 แล้ว
+- ผู้ทำ: Codex เขียนตัวรันและเทสต์จากสเปกของ Claude (`artifacts/codex306_task.md`,
+  log `.loop/codex/20261129-011952.log`) Claude รีวิว diff แก้เทสต์ gain เป็นศูนย์
+  (โมเดลให้ DNF `differential_branch_overspeed` ไม่ใช่ `corridor_departure`) และการตรวจ
+  status ของ HTTP (201 หรือ 202) แล้วเขียนเอกสารและ commit
+- Gate: 1 PASS, 2 PASS (`Ran 1240 tests`, `OK (skipped=11)`), 3 FAIL ตามคาด
+  (`failures=7` ลดจาก 9 ทั้งหมดเป็น 404 จาก setups, compare, sweeps, optimizer และ
+  assistant) subtest `corridor_lap` ผ่าน ยังไม่ถึง Gate 4 และ 5
+- ปัญหา: sandbox ของ Codex เขียนไดเรกทอรีรันของเทสต์ไม่ได้ Codex จึงตั้งงานเป็น `Stopped`
+  และเขียนไฟล์ผลงานเอง Claude ลบไฟล์เหล่านั้นแล้วรันเทสต์ใหม่นอก sandbox สเปกครั้งต่อไป
+  ให้บอก Codex ว่าห้ามเขียน work log หรือเปลี่ยนสถานะแผน และให้รายงานเทสต์ที่ sandbox
+  บล็อกว่า "not run"
+- verify ก่อนหน้า (`last-verify.txt`, 01:16): `test_bridge_has_quota_exit_code` ล้มด้วย
+  `/bin/bash: ...codex.sh: No such file or directory` แต่ทำซ้ำไม่ได้ใน verify ทั้งสองรอบของ
+  iteration นี้ สาเหตุที่น่าจะเป็นคือ `bash` ชี้ไปยังตัวเรียกของ WSL ใน environment ของ runner
+  ครั้งนั้น ถ้าเกิดอีกให้เปิดรายงานบั๊ก (เทสต์ถูกป้องกัน จึงต้องแก้ที่ environment หรือให้เจ้าของแก้)
+- วิธีใช้ `codex.sh`: ส่งงานสั้นๆ ที่ชี้ไปยังไฟล์สเปกใต้ `artifacts/` เพราะเครื่องมือ Bash
+  ไม่รับ `"$(cat file)"`
+- บั๊ก: ปิด `2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md`
+- ถัดไป: Work 308 setups (บันทึก/แสดงรายการ, เก็บถาวร) และการเปรียบเทียบรัน
+  (`POST/GET /api/setups`, `GET /api/compare`) เลข 307 ใช้ไปแล้ว

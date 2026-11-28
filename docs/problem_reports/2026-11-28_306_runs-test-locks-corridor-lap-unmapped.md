@@ -2,7 +2,7 @@
 
 Thai companion: `2026-11-28_306_runs-test-locks-corridor-lap-unmapped.th.md`
 
-Status: Open (needs a human decision; planned fix work number 306)
+Status: Resolved (Work 306; test changed by the owner session in `3327812`)
 
 ## Problem
 
@@ -66,3 +66,14 @@ Needs a human, because the file is protected. Options:
 After the change, `python -m unittest tests.test_workbench_runs` must still
 check that an unmapped study ends `failed` with "no model mapping", and the
 Gate 3 `corridor_lap` subtests must pass once the executor is registered.
+
+## Resolution (Work 306)
+
+Option 1 was taken. The owner session changed the test in `3327812` so that it
+injects its own `not_mapped` placeholder executor; it no longer names the real
+study's mapping. Work 306 then registered `run_corridor_lap_study` as
+`EXECUTORS["corridor_lap"]` without touching that test. Evidence:
+`python -m unittest tests.test_workbench_runs` still checks the "no model
+mapping" path and passes, and `tests/test_workbench_corridor_lap.py` (new)
+covers the mapped study. See
+`docs/work_logs/2026-11-29_306_workbench-corridor-lap-executor-result.md`.
