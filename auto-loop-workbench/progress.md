@@ -384,3 +384,35 @@ Open and resolved problem reports for workbench work. Format:
   splitters, shortcuts). Read `auto-loop-workbench/acceptance/e2e/workbench.spec.ts`
   for the exact test ids. Plan says icons from Lucide: Claude installs
   `lucide-react` (exact version) first.
+
+### Work 313: CAD layout shell, Completed
+
+- Done: `lucide-react` 1.83.0 installed (exact, lockfile committed);
+  `ui/src/shell/*` with every shell `data-testid` from `GOAL.md` (app menu,
+  quick access, five workspace buttons, ribbon groups per workspace in
+  `workspaces.ts`, browser tree, viewport svg with `view-cube` and `nav-bar`,
+  property panel with `study-select` and `claim-badge`, bottom tabs,
+  timeline, status bar with `run-status` = `idle`), splitters, shortcuts
+  (`r`, `Escape`, `f`; ignored in inputs); `Shell.test.tsx` (10 tests).
+- Who: Codex wrote everything from `artifacts/codex313_task.md` (log
+  `.loop/codex/20261129-043101.log`) and the review fixes from
+  `artifacts/codex313_fix.md` (log `.loop/codex/20261129-043726.log`:
+  reformatted one-line components, single viewport transform state so `f`
+  resets it, Escape stops once). Claude installed the package, specified,
+  reviewed and wrote the docs.
+- Gates: 1 PASS, 2 PASS with `ui/node_modules` parked (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (`Tests 19 passed`).
+  5 not run.
+- Problems: Codex wrote stray `docs/work_logs/..._314_...` files although told
+  not to; Claude deleted them. Tell Codex again: "do not create work logs".
+  The session's permission settings refuse `pwsh -File <own script>`,
+  `cp -r` and `cd ... && git`; an Edge smoke of the first e2e test could not
+  be run. `verify.ps1` itself is allowed.
+- Bugs: none opened or closed (both review bugs were in uncommitted code).
+- Next: Work 314, plan row "311": schema-driven property panel
+  (`param-<name>` inputs, `unit-<name>`, `param-error-<name>` on blur for
+  out-of-bounds or non-number, disables `run-button`; OK/Cancel), real
+  run/stop via the API client (`run-button`, `stop-button`, `run-status`
+  text = run status, `run-history` with one `run-item` per run, poll until
+  terminal), wired into `Shell`'s `onRun`/`onStop` (shortcut `r` already
+  calls `onRun`). Keep `App.test.tsx` passing (no extra `<option>`s).

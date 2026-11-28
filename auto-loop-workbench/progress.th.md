@@ -321,3 +321,35 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   อ่าน `auto-loop-workbench/acceptance/e2e/workbench.spec.ts` เพื่อดู test id
   ที่แน่นอน แผนกำหนดไอคอนจาก Lucide: Claude ติดตั้ง `lucide-react`
   (เวอร์ชันแน่นอน) ก่อน
+
+### Work 313: โครงหน้าจอแบบ CAD, Completed
+
+- ทำแล้ว: ติดตั้ง `lucide-react` 1.83.0 (เวอร์ชันแน่นอน commit lockfile แล้ว);
+  `ui/src/shell/*` ที่มี `data-testid` ของ shell ทุกตัวตาม `GOAL.md` (app menu,
+  quick access, ปุ่ม workspace ห้าปุ่ม, กลุ่ม ribbon ต่อ workspace ใน
+  `workspaces.ts`, browser tree, svg ใน viewport พร้อม `view-cube` และ `nav-bar`,
+  property panel ที่มี `study-select` และ `claim-badge`, แท็บล่าง, timeline,
+  status bar ที่มี `run-status` = `idle`), splitter, คีย์ลัด (`r`, `Escape`, `f`;
+  ไม่ทำงานในช่องกรอก); `Shell.test.tsx` (10 เทสต์)
+- ผู้ทำ: Codex เขียนทั้งหมดจาก `artifacts/codex313_task.md` (log
+  `.loop/codex/20261129-043101.log`) และการแก้หลังรีวิวจาก
+  `artifacts/codex313_fix.md` (log `.loop/codex/20261129-043726.log`: จัดรูปแบบ
+  คอมโพเนนต์บรรทัดเดียว, สถานะ transform ของ viewport ที่เดียวเพื่อให้ `f`
+  รีเซ็ตได้, Escape หยุดครั้งเดียว) Claude ติดตั้งแพ็กเกจ เขียน spec รีวิว และ
+  เขียนเอกสาร
+- Gate: 1 PASS, 2 PASS เมื่อย้าย `ui/node_modules` ออก (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (`Tests 19 passed`)
+  5 ไม่ได้รัน
+- ปัญหา: Codex เขียนไฟล์ `docs/work_logs/..._314_...` ทั้งที่สั่งไม่ให้ทำ Claude
+  ลบออกแล้ว ให้ย้ำ Codex อีกครั้งว่า "do not create work logs" การตั้งค่าสิทธิ์
+  ของ session ปฏิเสธ `pwsh -File <สคริปต์ของตัวเอง>`, `cp -r` และ
+  `cd ... && git`; จึงรัน smoke ของ e2e ข้อแรกบน Edge ไม่ได้ ส่วน `verify.ps1`
+  รันได้
+- บั๊ก: ไม่มีการเปิดหรือปิด (บั๊กทั้งสองจากรีวิวอยู่ในโค้ดที่ยังไม่ commit)
+- ถัดไป: Work 314 แผนแถว "311": property panel ตาม schema (ช่อง `param-<name>`,
+  `unit-<name>`, `param-error-<name>` เมื่อ blur ถ้าเกินขอบเขตหรือไม่ใช่ตัวเลข
+  และปิด `run-button`; OK/Cancel), run/stop จริงผ่าน API client (`run-button`,
+  `stop-button`, ข้อความ `run-status` = สถานะการรัน, `run-history` ที่มี
+  `run-item` หนึ่งตัวต่อการรัน, poll จนถึงสถานะสุดท้าย) ต่อเข้ากับ `onRun`/`onStop`
+  ของ `Shell` (คีย์ลัด `r` เรียก `onRun` อยู่แล้ว) ให้ `App.test.tsx` ยังผ่าน
+  (ห้ามมี `<option>` เพิ่ม)
