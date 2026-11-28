@@ -69,3 +69,29 @@ Open and resolved problem reports for workbench work. Format:
 - Bugs: none opened or closed.
 - Next: Work 303 study registry and parameter schema (`/api/studies`,
   `full_race` mapping).
+
+### Work 303: study registry and parameter schema, Completed
+
+- Done: `workbench/studies.py` (schema dataclasses, registry for
+  `full_race`, `digital_race`, `corridor_lap`, `resolve_parameters` that
+  never clamps, `ParameterValidationError` naming the parameter,
+  `full_race_inputs` mapping to `run_full_race`), `GET /api/studies` and
+  `GET /api/studies/{id}`, `tests/test_workbench_studies.py` (15 tests).
+- Who: Claude (design-heavy and small, Codex not used).
+- Gates: 1 PASS, 2 PASS (`Ran 1189 tests`, `OK (skipped=11)`), 3 FAIL as
+  expected (`test_health` and `test_study_schema` ok, `failures=19`; the
+  count rose from 16 because tests now get past `/api/studies` and fail once
+  per subtest). Gates 4 and 5 not reached.
+- Decisions: the `full_race` circuit is fixed to `monaco_2026` because
+  parameters must be numbers. The `digital_race` and `corridor_lap` schemas
+  exist but have no model mapping yet; Work 304 may refine them. The default
+  `full_race` finishes in about 0.16 s (3371.3 s simulated).
+- Problems: the full verify takes about 13 min (Gate 2 744 s). Run it in the
+  background and use the Grep tool on its output, because shell pipes into
+  grep need approval.
+- Bugs: none opened or closed.
+- Next: Work 304 run manager for `full_race` (thread pool, states,
+  persistence under `data_dir`, `result_sha256`, telemetry downsampled to
+  ≤ 5000 points, model errors → `invalid`/`failed` with `error`,
+  `POST/GET /api/runs`, 422 from `ParameterValidationError`). This item is
+  well bounded, so it is a good Codex candidate.

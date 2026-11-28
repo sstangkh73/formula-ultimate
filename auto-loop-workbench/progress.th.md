@@ -54,3 +54,23 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   เครื่องมือ Write/Edit และสคริปต์ Python ใน `artifacts/` สำหรับ smoke test
 - บั๊ก: ไม่มีเปิดหรือปิด
 - ถัดไป: Work 303 study registry และ parameter schema (`/api/studies`, การแมป `full_race`)
+
+### Work 303: ทะเบียน study และสคีมาพารามิเตอร์, Completed
+
+- ทำแล้ว: `workbench/studies.py` (dataclass ของสคีมา, ทะเบียน `full_race`, `digital_race`, `corridor_lap`,
+  `resolve_parameters` ที่ไม่ clamp ค่า, `ParameterValidationError` ที่ระบุชื่อพารามิเตอร์, `full_race_inputs`
+  ที่แมปไปยัง `run_full_race`), `GET /api/studies` และ `GET /api/studies/{id}`,
+  `tests/test_workbench_studies.py` (15 test)
+- ผู้ทำ: Claude (งานออกแบบเป็นหลักและเล็ก ไม่ได้ใช้ Codex)
+- Gate: 1 PASS, 2 PASS (`Ran 1189 tests`, `OK (skipped=11)`), 3 FAIL ตามคาด (`test_health` และ
+  `test_study_schema` ผ่าน, `failures=19` เพิ่มจาก 16 เพราะ test ผ่าน `/api/studies` ไปได้แล้วและนับ failure
+  รายตัวย่อย (subtest)), 4 และ 5 ยังไม่ถึง
+- การตัดสินใจ: สนามของ `full_race` ตรึงไว้ที่ `monaco_2026` เพราะพารามิเตอร์ต้องเป็นตัวเลข; สคีมาของ
+  `digital_race` และ `corridor_lap` มีแล้วแต่ยังไม่แมปไปยังโมเดล Work 304 อาจปรับได้; `full_race` ค่า default
+  ใช้เวลาประมาณ 0.16 s (เวลาจำลอง 3371.3 s)
+- ปัญหา: verify ทั้งชุดใช้เวลาประมาณ 13 นาที (Gate 2 744 s) ให้รันเบื้องหลังและใช้เครื่องมือ Grep อ่านผล
+  เพราะการ pipe คำสั่ง shell เข้า grep ต้องขออนุมัติ
+- บั๊ก: ไม่มีเปิดหรือปิด
+- ถัดไป: Work 304 run manager สำหรับ `full_race` (thread pool, สถานะ, เก็บถาวรใน `data_dir`, `result_sha256`,
+  telemetry ลดเหลือ ≤ 5000 จุด, ข้อผิดพลาดของโมเดล → `invalid`/`failed` พร้อม `error`, `POST/GET /api/runs`,
+  422 จาก `ParameterValidationError`) งานนี้มีขอบเขตชัดเจน เหมาะให้ Codex ทำ

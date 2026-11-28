@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
 from formula_ultimate.workbench import CLAIM_LEVEL, WORKBENCH_VERSION
+from formula_ultimate.workbench.studies import get_study, list_studies
 
 
 def create_app(data_dir: str | Path, static_dir: str | Path | None = None) -> FastAPI:
@@ -26,6 +27,17 @@ def create_app(data_dir: str | Path, static_dir: str | Path | None = None) -> Fa
             "version": WORKBENCH_VERSION,
             "claim_level": CLAIM_LEVEL,
         }
+
+    @app.get("/api/studies")
+    def studies() -> list[dict]:
+        return [spec.to_dict() for spec in list_studies()]
+
+    @app.get("/api/studies/{study_id}")
+    def study(study_id: str) -> dict:
+        try:
+            return get_study(study_id).to_dict()
+        except KeyError:
+            raise HTTPException(status_code=404, detail=f"unknown study: {study_id}") from None
 
     # Mounted last so the API routes take precedence over the static UI.
     if static_dir is not None:
