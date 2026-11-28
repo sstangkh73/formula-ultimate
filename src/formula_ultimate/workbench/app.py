@@ -16,6 +16,12 @@ from formula_ultimate.workbench.setups import SetupStore, SetupValidationError
 from formula_ultimate.workbench.sweeps import SweepManager, SweepValidationError
 from formula_ultimate.workbench.optimizer import OptimizationManager, OptimizationValidationError
 from formula_ultimate.workbench.compare import CompareError, compare_runs
+from formula_ultimate.workbench.assistant import (
+    AssistantProviderError,
+    AssistantUnavailableError,
+    RunNotFinishedError,
+    explain_run,
+)
 from formula_ultimate.workbench.studies import (
     ParameterValidationError,
     get_study,
@@ -31,7 +37,11 @@ def _validate_seed(value: Any) -> int:
     return value
 
 
-def create_app(data_dir: str | Path, static_dir: str | Path | None = None) -> FastAPI:
+def create_app(
+    data_dir: str | Path,
+    static_dir: str | Path | None = None,
+    assistant_client_factory=None,
+) -> FastAPI:
     """Build the workbench app. All state lives under ``data_dir``."""
     data_path = Path(data_dir)
     data_path.mkdir(parents=True, exist_ok=True)
@@ -53,6 +63,7 @@ def create_app(data_dir: str | Path, static_dir: str | Path | None = None) -> Fa
     app.state.setups = setups
     app.state.sweeps = sweeps
     app.state.optimizations = optimizations
+    app.state.assistant_client_factory = assistant_client_factory
 
     @app.get("/api/health")
     def health() -> dict:
@@ -209,6 +220,24 @@ def create_app(data_dir: str | Path, static_dir: str | Path | None = None) -> Fa
             return compare_runs(records)
         except CompareError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @app.post("/api/assistant/explain")
+    def assistant_explain(body: dict = Body(...)) -> dict:
+        run_id = body.get("run_id")
+        if not isinstance(run_id, str):
+            raise HTTPException(status_code=422, detail="run_id: must be a string")
+        try:
+            record = runs.get(run_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail=f"unknown run: {run_id}") from None
+        try:
+            return explain_run(record, client_factory=app.state.assistant_client_factory)
+        except RunNotFinishedError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        except AssistantUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from None
+        except AssistantProviderError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from None
 
     # Mounted last so the API routes take precedence over the static UI.
     if static_dir is not None:

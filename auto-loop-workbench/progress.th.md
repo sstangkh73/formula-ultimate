@@ -256,3 +256,26 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   `evidence_note` บอกว่าข้อเสนอยังไม่ได้ทดสอบจนกว่าจะรัน; run ที่ไม่รู้จัก 404)
   อ่าน env var ทุกคำขอ (acceptance test ตั้งค่าหลัง `create_app`) เทสต์ต้องไม่เรียกเครือข่าย:
   ฉีด client ปลอมสำหรับ provider `anthropic`
+
+### Work 311: ผู้ช่วย AI, Completed (Phase 1 เสร็จ)
+
+- ทำแล้ว: `workbench/assistant.py` (`select_provider`, `check_suggestions`
+  ที่ไม่ clamp และระบุรายการที่ถูกปฏิเสธใน `rejected_suggestions`, `fake_explain`
+  แบบออฟไลน์, `anthropic_explain` ผ่าน SDK ทางการพร้อม client ที่ฉีดได้, `explain_run`),
+  `POST /api/assistant/explain` (404, 409 รันยังไม่จบ, 422, 502 provider ล้มเหลว,
+  503 ไม่มี provider), `create_app(..., assistant_client_factory=None)`,
+  `tests/test_workbench_assistant.py` (8 เทสต์)
+- ผู้ทำ: Codex เขียนโมดูล route และเทสต์จาก `artifacts/codex311_task.md`
+  (log `.loop/codex/20261129-032100.log`) Claude รีวิว แปลงข้อผิดพลาดตอนสร้าง client
+  เป็น 502 และเพิ่มกรณีเทสต์ตามสเปกที่ขาด (เหตุผลการปฏิเสธ ทาง HTTP ของ anthropic และ 502)
+- Gate (verify เต็ม, `artifacts/verify311.txt`): 1 PASS, 2 PASS
+  (`Ran 1270 tests`, `OK (skipped=11)`), 3 PASS (`Ran 14 tests`, `OK`),
+  4 FAIL ตามคาด (`ui/package.json missing`), ยังไม่ถึง 5
+- ปัญหา: โหลด skill claude-api ไม่สำเร็จ ตรวจรูปแบบการเรียก SDK ด้วย
+  `inspect.signature` บน `anthropic` 1.8.0 ที่ติดตั้งอยู่ การเรียก Anthropic จริง
+  ยังไม่ได้ทดสอบ (เทสต์ไม่มีคีย์)
+- บั๊ก: ไม่มีการเปิดหรือปิด รายงาน bridge-test ของ 308 ยังเปิดอยู่
+- ถัดไป: Work 312, Phase 2 แผนแถว "309": สร้าง `ui/` (Vite, React, TypeScript,
+  Vitest, dev dependency `@playwright/test`) design tokens ธีมมืด API client;
+  FastAPI ให้บริการ `ui/dist` Claude ติดตั้งแพ็กเกจแบบระบุเวอร์ชันแน่นอนก่อน
+  (`npm --prefix ui install --save-exact`) และ commit lockfile แล้ว Codex เขียนโค้ดแอปและเทสต์

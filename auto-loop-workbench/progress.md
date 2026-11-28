@@ -313,3 +313,29 @@ Open and resolved problem reports for workbench work. Format:
   Read the env vars per request (the acceptance test sets them after
   `create_app`). Tests must not call the network: inject a fake client for
   the `anthropic` provider.
+
+### Work 311: AI assistant, Completed (Phase 1 done)
+
+- Done: `workbench/assistant.py` (`select_provider`, `check_suggestions`
+  that never clamps and lists refused items in `rejected_suggestions`,
+  offline `fake_explain`, `anthropic_explain` via the official SDK with an
+  injectable client, `explain_run`), `POST /api/assistant/explain` (404,
+  409 run not finished, 422, 502 provider failure, 503 no provider),
+  `create_app(..., assistant_client_factory=None)`,
+  `tests/test_workbench_assistant.py` (8 tests).
+- Who: Codex wrote the module, route and tests from
+  `artifacts/codex311_task.md` (log `.loop/codex/20261129-032100.log`).
+  Claude reviewed, mapped client-construction errors to 502, and added the
+  missing spec test cases (rejection reasons, HTTP anthropic and 502 paths).
+- Gates (full verify, `artifacts/verify311.txt`): 1 PASS, 2 PASS
+  (`Ran 1270 tests`, `OK (skipped=11)`), 3 PASS (`Ran 14 tests`, `OK`),
+  4 FAIL as expected (`ui/package.json missing`), 5 not reached.
+- Problems: the claude-api skill failed to load; the SDK call shape was
+  checked with `inspect.signature` on the installed `anthropic` 1.8.0. The
+  live Anthropic call is untested (no key in tests).
+- Bugs: none opened or closed. The 308 bridge-test report stays open.
+- Next: Work 312, Phase 2 plan row "309": scaffold `ui/` (Vite, React,
+  TypeScript, Vitest, `@playwright/test` dev dependency), design tokens,
+  dark theme, API client; FastAPI serves `ui/dist`. Claude installs the
+  packages with exact versions first (`npm --prefix ui install --save-exact`)
+  and commits the lockfile; Codex then writes the app code and tests.
