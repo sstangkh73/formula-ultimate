@@ -30,6 +30,17 @@ Open and resolved problem reports for workbench work. Format:
 `- [Open|Resolved] docs/problem_reports/<file>.md: one line (introduced in <hash>/Work NNN, fixed in Work MMM)`
 
 - [Resolved] docs/problem_reports/2026-11-28_301_workbench-loop-ignores-agent-login-failure.md: the runner kept iterating and ran verify while `claude -p` could not log in (introduced in a468cfd/Work 300, fixed in Work 301)
+- [Open] docs/problem_reports/2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md: `tests/test_workbench_runs.py::test_unmapped_study_fails_with_message` asserts that the real `corridor_lap` study has no model mapping, so mapping it breaks Gate 2; the file is protected (introduced in 3c471a7/Work 304, fix needs a human, planned as Work 306)
+
+## Needs a human decision
+
+- **`corridor_lap` is blocked by a protected test.** See the open report
+  above. Recommended: the owner changes that test to inject an unmapped
+  executor (`executors={**EXECUTORS, "corridor_lap": _not_mapped}`), or
+  allows the loop to make that one edit as Work 306. Until then the loop
+  skips the `corridor_lap` executor and continues with later plan items.
+  When the test no longer names `corridor_lap`, the next iteration does
+  Work 306: register the `corridor_lap` executor (notes in the Work 305 log).
 
 ## Log
 
@@ -120,3 +131,35 @@ Open and resolved problem reports for workbench work. Format:
   `EXECUTORS` in `executors.py`), `/api/circuits`, `/api/corridors` with
   polylines (≥ 50 points, closed loops within 0.5 m). Telemetry for
   `corridor_lap` must include `x_m` and `y_m`.
+
+### Work 305: `digital_race` executor, circuit and corridor catalogues, Completed
+
+- Done: `run_digital_race_study` and `digital_race_inputs` in
+  `executors.py` (three sectors 0.3/0.4/0.3, one pace for every lap, weather
+  from the middle lap, one traffic event at lap index 1 sector 0),
+  `workbench/catalogues.py` (`list_circuits`, `list_corridors` with polylines
+  from `integrate_corridor`, spacing min(2 m, length/49)), `GET /api/circuits`,
+  `GET /api/corridors`, `tests/test_workbench_digital_race.py` (10 tests),
+  `tests/test_workbench_catalogues.py` (5 tests).
+- Who: Claude (Codex not used; the item needed model exploration and timing).
+- Gates: 1 PASS, 2 PASS (`Ran 1220 tests`, `OK (skipped=11)`), 3 FAIL as
+  expected (`failures=9`, down from 12; circuits, corridors and the
+  `digital_race` run now pass). Gates 4 and 5 not reached.
+- Problems: `corridor_lap` is blocked by a protected test (see "Needs a human
+  decision" and the open bug). The plan row was split, and the loop goes on.
+- Notes for the `corridor_lap` executor (Work 306 once unblocked): load the
+  chain as `scripts/experiments/run_integrated_lap_gate.py` does, from
+  `config/vehicle/integrated_level0_lap_gate_v1.json`, and override `lap`
+  fields from the parameters. Corridor fixed to `synthetic_circle_left_r50`.
+  Use `sample_stride=1`. The reference run takes 43 s wall time for 22.1 s
+  simulated. dt 0.01 s gives DNF `shaft_connection_failure`, and throttle
+  ≥ 0.5 gives DNF `differential_branch_overspeed`, so keep the reference
+  defaults. Car x/y: `px − e·sin h`, `py + e·cos h` from `step.projection`.
+  Speed: `spatial_distance_m / time_step_s`. Model status `failed`
+  (energy residual) or outcome `invalid` → workbench `invalid`; DNF →
+  `completed` with outcome `DNF`; `lap_time_s` only when finished.
+- Bugs: opened `2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md`.
+- Next: Work 306 setups (save/list, persisted) and run comparison
+  (`POST/GET /api/setups`, `GET /api/compare`). Use the next free number;
+  if the human has fixed the test by then, do the `corridor_lap` executor
+  first.

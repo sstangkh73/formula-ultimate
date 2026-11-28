@@ -201,6 +201,12 @@ DIGITAL_RACE = StudySpec(
     known_limits=(
         "Sector speeds and energy rates are synthetic inputs, not measured data.",
         f"The circuit is fixed to {FULL_RACE_CIRCUIT_ID} in this version.",
+        "Each lap has three sectors (lap fractions 0.3, 0.4, 0.3) that share "
+        "the same rates; every lap uses the same pace command.",
+        "The weather multiplier applies to every sector from the middle lap "
+        "onwards; the traffic delay applies once, in the first sector of lap 2.",
+        "The failure hazard grows with pace only; degradation and damage do "
+        "not raise it in this version.",
     ),
     primary_metric="race_time_s",
     metrics=(

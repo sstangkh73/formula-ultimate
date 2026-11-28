@@ -23,6 +23,16 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 `- [Open|Resolved] docs/problem_reports/<file>.md: หนึ่งบรรทัด (เกิดใน <hash>/Work NNN, แก้ใน Work MMM)`
 
 - [Resolved] docs/problem_reports/2026-11-28_301_workbench-loop-ignores-agent-login-failure.md: runner วนรอบและรัน verify ต่อทั้งที่ `claude -p` login ไม่ได้ (เกิดใน a468cfd/Work 300, แก้ใน Work 301)
+- [Open] docs/problem_reports/2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md: `tests/test_workbench_runs.py::test_unmapped_study_fails_with_message` ยืนยันว่าการศึกษา `corridor_lap` จริงไม่มีโมเดล การเชื่อมโมเดลจึงทำให้ Gate 2 ล้ม และไฟล์ถูกป้องกัน (เกิดใน 3c471a7/Work 304, ต้องให้มนุษย์แก้, วางแผนเป็น Work 306)
+
+## ต้องให้มนุษย์ตัดสินใจ
+
+- **`corridor_lap` ถูกบล็อกโดยเทสต์ที่ถูกป้องกัน** ดูรายงานที่เปิดอยู่ด้านบน
+  แนะนำ: เจ้าของแก้เทสต์นั้นให้ฉีด executor ที่ไม่มีโมเดล
+  (`executors={**EXECUTORS, "corridor_lap": _not_mapped}`) หรืออนุญาตให้ลูปแก้จุดนี้
+  หนึ่งครั้งเป็น Work 306 ระหว่างนี้ลูปข้ามตัวรัน `corridor_lap` และทำรายการถัดไปในแผน
+  เมื่อเทสต์ไม่อ้างถึง `corridor_lap` แล้ว รอบถัดไปทำ Work 306: ลงทะเบียนตัวรัน
+  `corridor_lap` (บันทึกอยู่ใน log ของ Work 305)
 
 ## Log
 
@@ -96,3 +106,34 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - ถัดไป: Work 305 executor ของ `digital_race` และ `corridor_lap` (เพิ่มใน
   `EXECUTORS` ใน `executors.py`), `/api/circuits`, `/api/corridors` พร้อม polyline
   (≥ 50 จุด, วงปิดห่างไม่เกิน 0.5 m) telemetry ของ `corridor_lap` ต้องมี `x_m` และ `y_m`
+
+### Work 305: ตัวรัน `digital_race`, แคตตาล็อกสนามและคอริดอร์, Completed
+
+- ทำแล้ว: `run_digital_race_study` และ `digital_race_inputs` ใน
+  `executors.py` (สามเซกเตอร์ 0.3/0.4/0.3, pace เดียวทุกรอบ, สภาพอากาศตั้งแต่รอบกลาง,
+  เหตุการณ์จราจรหนึ่งครั้งที่ lap index 1 sector 0), `workbench/catalogues.py`
+  (`list_circuits`, `list_corridors` พร้อม polyline จาก `integrate_corridor`
+  ระยะห่าง min(2 m, length/49)), `GET /api/circuits`, `GET /api/corridors`,
+  `tests/test_workbench_digital_race.py` (10 เทสต์),
+  `tests/test_workbench_catalogues.py` (5 เทสต์)
+- ผู้ทำ: Claude (ไม่ได้ใช้ Codex เพราะต้องสำรวจและจับเวลาโมเดล)
+- Gates: 1 PASS, 2 PASS (`Ran 1220 tests`, `OK (skipped=11)`), 3 FAIL ตามคาด
+  (`failures=9` ลดจาก 12; circuits, corridors และการรัน `digital_race` ผ่านแล้ว)
+  Gate 4 และ 5 ยังไม่ถึง
+- ปัญหา: `corridor_lap` ถูกบล็อกโดยเทสต์ที่ถูกป้องกัน (ดู "ต้องให้มนุษย์ตัดสินใจ" และบั๊กที่เปิดอยู่)
+  แถวในแผนถูกแบ่ง และลูปทำงานต่อ
+- บันทึกสำหรับตัวรัน `corridor_lap` (Work 306 เมื่อปลดบล็อก): โหลดสายคอนฟิกแบบ
+  `scripts/experiments/run_integrated_lap_gate.py` จาก
+  `config/vehicle/integrated_level0_lap_gate_v1.json` แล้วแทนค่าฟิลด์ `lap`
+  ด้วยพารามิเตอร์ คอริดอร์กำหนดเป็น `synthetic_circle_left_r50` ใช้
+  `sample_stride=1` รอบอ้างอิงใช้เวลาจริง 43 s สำหรับเวลาจำลอง 22.1 s
+  dt 0.01 s ให้ DNF `shaft_connection_failure` และ throttle ≥ 0.5 ให้ DNF
+  `differential_branch_overspeed` จึงคงค่าเริ่มต้นอ้างอิง ตำแหน่งรถ x/y:
+  `px − e·sin h`, `py + e·cos h` จาก `step.projection` ความเร็ว:
+  `spatial_distance_m / time_step_s` สถานะโมเดล `failed` (energy residual)
+  หรือ outcome `invalid` → workbench `invalid`; DNF → `completed` พร้อม outcome
+  `DNF`; `lap_time_s` มีค่าเมื่อจบรอบเท่านั้น
+- บั๊ก: เปิด `2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md`
+- ถัดไป: Work 306 setups (บันทึก/แสดงรายการ, เก็บถาวร) และการเปรียบเทียบรัน
+  (`POST/GET /api/setups`, `GET /api/compare`) ใช้เลขว่างถัดไป ถ้ามนุษย์แก้เทสต์แล้ว
+  ให้ทำตัวรัน `corridor_lap` ก่อน

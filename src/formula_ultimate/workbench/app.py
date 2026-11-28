@@ -10,6 +10,7 @@ from fastapi import Body, FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
 from formula_ultimate.workbench import CLAIM_LEVEL, WORKBENCH_VERSION
+from formula_ultimate.workbench.catalogues import list_circuits, list_corridors
 from formula_ultimate.workbench.runs import RunManager
 from formula_ultimate.workbench.studies import (
     ParameterValidationError,
@@ -61,6 +62,14 @@ def create_app(data_dir: str | Path, static_dir: str | Path | None = None) -> Fa
             return get_study(study_id).to_dict()
         except KeyError:
             raise HTTPException(status_code=404, detail=f"unknown study: {study_id}") from None
+
+    @app.get("/api/circuits")
+    def circuits() -> list[dict]:
+        return list_circuits()
+
+    @app.get("/api/corridors")
+    def corridors() -> list[dict]:
+        return list_corridors()
 
     @app.post("/api/runs", status_code=202)
     def create_run(body: dict = Body(...)) -> dict:
