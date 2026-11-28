@@ -416,3 +416,35 @@ Open and resolved problem reports for workbench work. Format:
   text = run status, `run-history` with one `run-item` per run, poll until
   terminal), wired into `Shell`'s `onRun`/`onStop` (shortcut `r` already
   calls `onRun`). Keep `App.test.tsx` passing (no extra `<option>`s).
+
+### Work 314: schema-driven parameter panel, run/stop, run history, Completed
+
+- Done: `ui/src/params/` (validation that never clamps, grouped
+  `ParameterForm` with `param-<name>`, `unit-<name>`, `param-error-<name>`,
+  `run-seed`, OK/Cancel), `ui/src/run/useRunManager.ts` (createRun, poll
+  `getRun` at `pollIntervalMs`, busy ref against double submit, honest Stop:
+  `stopped watching (server run not cancelled)` since there is no cancel
+  endpoint), wired into `Shell`/`PropertyPanel` (`run-button`,
+  `stop-button`), `StatusBar` (`run-status` = status text, last error) and
+  `BrowserTree` (`run-history` / `run-item`). 15 new Vitest tests.
+- Who: Codex wrote it (`artifacts/codex314_task.md`, log
+  `.loop/codex/20261129-051301.log`) and the review fixes
+  (`artifacts/codex314_fix.md`, log `.loop/codex/20261129-051920.log`:
+  `intervalMs: 0` busy-polling, late poll overwrote Stop status, double
+  submit, `console.log` instead of Console tab, effect deps, missing tests).
+  Claude specified, reviewed, guarded the catch path of a stopped poll, and
+  wrote the docs.
+- Gates: 1 PASS, 2 PASS with `ui/node_modules` parked (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (build OK,
+  `Tests 34 passed`). 5 not run.
+- Problems: the Bash tool's working directory moved into `ui/src/run` after
+  a `cd` inside a command, and `pwsh -File` with a relative path then failed
+  (exit 64); `cd "C:/Formula Ultimate"` alone fixes it. Combined commands
+  with `pwsh` or `$?` need approval; run them alone.
+- Bugs: none opened or closed (the review defects were in uncommitted code).
+- Next: Work 315, plan row "312": `telemetry-chart` (svg) in the Telemetry
+  tab from `GET /api/runs/{id}/telemetry` with one shared cursor and event
+  markers, Residuals tab (text contains "residual", out-of-tolerance
+  highlighted, from run metrics such as `maximum_abs_energy_residual_j`),
+  Console tab, Replay tab with `replay` metadata and the 64-hex
+  `result_sha256`. Shows the last completed run.

@@ -353,3 +353,34 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   `run-item` หนึ่งตัวต่อการรัน, poll จนถึงสถานะสุดท้าย) ต่อเข้ากับ `onRun`/`onStop`
   ของ `Shell` (คีย์ลัด `r` เรียก `onRun` อยู่แล้ว) ให้ `App.test.tsx` ยังผ่าน
   (ห้ามมี `<option>` เพิ่ม)
+
+### Work 314: แผงพารามิเตอร์ตาม schema, run/stop, ประวัติการรัน, Completed
+
+- ทำแล้ว: `ui/src/params/` (การตรวจค่าที่ไม่ clamp เลย, `ParameterForm` แบบจัดกลุ่ม
+  ที่มี `param-<name>`, `unit-<name>`, `param-error-<name>`, `run-seed`,
+  OK/Cancel), `ui/src/run/useRunManager.ts` (createRun, ถาม `getRun` ทุก
+  `pollIntervalMs`, ref busy กันส่งซ้ำ, Stop ที่ซื่อตรง:
+  `stopped watching (server run not cancelled)` เพราะไม่มี endpoint ยกเลิก)
+  ต่อเข้ากับ `Shell`/`PropertyPanel` (`run-button`, `stop-button`), `StatusBar`
+  (`run-status` = ข้อความสถานะ, ข้อผิดพลาดล่าสุด) และ `BrowserTree`
+  (`run-history` / `run-item`) ทดสอบ Vitest ใหม่ 15 ตัว
+- ผู้ทำ: Codex เขียน (`artifacts/codex314_task.md`, log
+  `.loop/codex/20261129-051301.log`) และแก้หลังรีวิว (`artifacts/codex314_fix.md`,
+  log `.loop/codex/20261129-051920.log`: `intervalMs: 0` ถามรัว ๆ, poll ที่มาช้า
+  เขียนทับสถานะ Stop, ส่งซ้ำ, `console.log` แทนแท็บ Console, deps ของ effect,
+  ทดสอบที่ขาด) Claude เขียน spec รีวิว ป้องกันเส้นทาง catch ของ poll ที่ถูกหยุด
+  และเขียนเอกสาร
+- Gate: 1 PASS, 2 PASS เมื่อย้าย `ui/node_modules` ออก (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (build OK,
+  `Tests 34 passed`) 5 ไม่ได้รัน
+- ปัญหา: working directory ของเครื่องมือ Bash ย้ายไปอยู่ใน `ui/src/run` หลัง `cd`
+  ในคำสั่ง แล้ว `pwsh -File` ด้วย path สัมพัทธ์ล้ม (exit 64); แก้ด้วย
+  `cd "C:/Formula Ultimate"` แยกคำสั่ง คำสั่งรวมที่มี `pwsh` หรือ `$?` ต้องขอ
+  อนุมัติ ให้รันแยก
+- บั๊ก: ไม่มีการเปิดหรือปิด (ข้อบกพร่องจากรีวิวอยู่ในโค้ดที่ยังไม่ commit)
+- ถัดไป: Work 315 แผนแถว "312": `telemetry-chart` (svg) ในแท็บ Telemetry จาก
+  `GET /api/runs/{id}/telemetry` ที่มี cursor ร่วมหนึ่งตัวและเครื่องหมายเหตุการณ์,
+  แท็บ Residuals (ข้อความมีคำว่า "residual" ไฮไลต์ค่าที่เกิน tolerance จาก metric
+  ของการรัน เช่น `maximum_abs_energy_residual_j`), แท็บ Console, แท็บ Replay
+  พร้อมเมตาดาต้า `replay` และ `result_sha256` 64 หลักฐานสิบหก แสดงการรันที่เสร็จ
+  ล่าสุด

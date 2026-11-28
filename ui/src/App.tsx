@@ -3,9 +3,10 @@ import { api, type createApiClient } from './api/client';
 import type { Study } from './api/types';
 import { Shell } from './shell/Shell';
 
-type Client = Pick<ReturnType<typeof createApiClient>, 'listStudies'>;
+type Client = Pick<ReturnType<typeof createApiClient>, 'listStudies'> &
+  Partial<Pick<ReturnType<typeof createApiClient>, 'createRun' | 'getRun'>>;
 
-export function App({ client = api }: { client?: Client }) {
+export function App({ client = api, pollIntervalMs }: { client?: Client; pollIntervalMs?: number }) {
   const [studies, setStudies] = useState<Study[]>([]);
   const [studyId, setStudyId] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -20,5 +21,5 @@ export function App({ client = api }: { client?: Client }) {
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
   }, [client]);
 
-  return <Shell studies={studies} selectedStudyId={studyId} onStudyChange={setStudyId} error={error} />;
+  return <Shell studies={studies} selectedStudyId={studyId} onStudyChange={setStudyId} error={error} runClient={client} pollIntervalMs={pollIntervalMs} />;
 }

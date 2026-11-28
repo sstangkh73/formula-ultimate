@@ -6,9 +6,10 @@ interface BrowserTreeProps {
   studies: Study[];
   selectedStudyId: string;
   onStudyChange: (id: string) => void;
+  runs: Array<{ run_id: string; study_id: string; status: string }>;
 }
 
-export function BrowserTree({ studies, selectedStudyId, onStudyChange }: BrowserTreeProps) {
+export function BrowserTree({ studies, selectedStudyId, onStudyChange, runs }: BrowserTreeProps) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     setup: true,
     studies: true,
@@ -66,7 +67,25 @@ export function BrowserTree({ studies, selectedStudyId, onStudyChange }: Browser
             </button>
           )),
         )}
-        {folder('runs', 'Runs', <div className="fu-tree-empty">No runs yet</div>)}
+        {folder(
+          'runs',
+          'Runs',
+          <div data-testid="run-history">
+            {runs.length === 0 ? (
+              <div className="fu-tree-empty">No runs yet</div>
+            ) : (
+              runs.map((run) => (
+                <div data-testid="run-item" role="treeitem" key={run.run_id}>
+                  <span className="fu-num">{run.run_id.slice(0, 8)}</span>
+                  {' '}
+                  {run.study_id}
+                  {' '}
+                  <span className={`fu-status-${run.status}`}>{run.status}</span>
+                </div>
+              ))
+            )}
+          </div>,
+        )}
       </div>
     </aside>
   );

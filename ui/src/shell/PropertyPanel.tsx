@@ -1,12 +1,46 @@
 import type { Study } from '../api/types';
+import { Play, Square } from 'lucide-react';
+import { ParameterForm } from '../params/ParameterForm';
 
 interface PropertyPanelProps {
   studies: Study[];
   selectedStudyId: string;
   onStudyChange: (id: string) => void;
+  draft: Record<string, string>;
+  seed: string;
+  touched: Set<string>;
+  onDraftChange: (name: string, value: string) => void;
+  onSeedChange: (value: string) => void;
+  onTouch: (name: string) => void;
+  onSeedTouch: () => void;
+  onApply: () => void;
+  onCancel: () => void;
+  validationErrors: Record<string, string>;
+  runActive: boolean;
+  onRun: () => void;
+  onStop: () => void;
+  runError: string | null;
 }
 
-export function PropertyPanel({ studies, selectedStudyId, onStudyChange }: PropertyPanelProps) {
+export function PropertyPanel({
+  studies,
+  selectedStudyId,
+  onStudyChange,
+  draft,
+  seed,
+  touched,
+  onDraftChange,
+  onSeedChange,
+  onTouch,
+  onSeedTouch,
+  onApply,
+  onCancel,
+  validationErrors,
+  runActive,
+  onRun,
+  onStop,
+  runError,
+}: PropertyPanelProps) {
   const study = studies.find((item) => item.study_id === selectedStudyId);
 
   return (
@@ -28,14 +62,37 @@ export function PropertyPanel({ studies, selectedStudyId, onStudyChange }: Prope
       <span className="fu-claim" data-testid="claim-badge">
         {study?.claim_level ?? 'Level-0'}
       </span>
-      <div className="fu-parameter-list">
-        {study?.parameters.map((parameter) => (
-          <div className="fu-parameter" key={parameter.name}>
-            <span>{parameter.label}</span>
-            <span className="fu-num">{parameter.default}</span>
-            <span>{parameter.unit}</span>
-          </div>
-        ))}
+      <ParameterForm
+        study={study}
+        draft={draft}
+        seed={seed}
+        touched={touched}
+        onDraftChange={onDraftChange}
+        onSeedChange={onSeedChange}
+        onTouch={onTouch}
+        onSeedTouch={onSeedTouch}
+        onApply={onApply}
+        onCancel={onCancel}
+      />
+      {runError && (
+        <div role="alert" className="fu-api-error">
+          {runError}
+        </div>
+      )}
+      <div className="fu-run-bar">
+        <button
+          type="button"
+          data-testid="run-button"
+          onClick={onRun}
+          disabled={!study || Object.keys(validationErrors).length > 0 || runActive}
+        >
+          <Play size={14} />
+          Run
+        </button>
+        <button type="button" data-testid="stop-button" onClick={onStop} disabled={!runActive}>
+          <Square size={14} />
+          Stop
+        </button>
       </div>
     </aside>
   );

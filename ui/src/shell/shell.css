@@ -447,11 +447,11 @@ button {
 
 .fu-parameter-list {
   border-top: 1px solid var(--fu-border);
+  min-width: 0;
 }
 
 .fu-parameter {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  display: block;
   gap: 8px;
   padding: 9px 0;
   border-bottom: 1px solid var(--fu-border);
@@ -460,4 +460,67 @@ button {
 
 .fu-parameter > :first-child {
   color: var(--fu-text-muted);
+}
+
+.fu-parameter-group {
+  min-width: 0;
+  border: 0;
+  border-bottom: 1px solid var(--fu-border);
+  padding: 0;
+}
+
+.fu-parameter-group legend {
+  padding: 9px 0 0;
+  color: var(--fu-text-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.fu-parameter-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fu-parameter-input-row input,
+.fu-seed input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--fu-border);
+  background: var(--fu-panel-alt);
+  color: var(--fu-text);
+  padding: 7px;
+}
+
+.fu-param-error,
+.fu-run-error {
+  color: var(--fu-error);
+  font-size: 10px;
+}
+
+.fu-parameter-actions,
+.fu-run-bar {
+  display: flex;
+  gap: 6px;
+  padding: 10px 0;
+}
+
+.fu-parameter-actions button,
+.fu-run-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--fu-border);
+  background: var(--fu-panel-alt);
+  color: var(--fu-text);
+  padding: 6px 9px;
+  cursor: pointer;
+}
+
+.fu-parameter-actions button:disabled,
+.fu-run-bar button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
