@@ -50,6 +50,12 @@ Open and resolved problem reports for workbench work. Format:
   in that one file, which the loop itself added in Work 304 (`3c471a7`). Every
   other existing test stays protected. Record the permission in the Work 306
   plan, result and commit body, and resolve the 306 problem report.
+- **Update, same day: the test edit is already done.** The runner protects
+  every tracked test at preflight, so a loop edit would trip the guard.
+  Claude made the edit in the owner session instead: the test now injects its
+  own `not_mapped` placeholder (16 runs tests OK). Work 306 only registers the
+  `corridor_lap` executor, cites this commit, and resolves the 306 report. Do
+  not edit `tests/test_workbench_runs.py`.
 
 ## Log
 

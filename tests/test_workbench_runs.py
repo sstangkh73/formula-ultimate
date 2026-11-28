@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from formula_ultimate.workbench.executors import EXECUTORS, ModelInputError, StudyResult
+from formula_ultimate.workbench.executors import EXECUTORS, ModelInputError, StudyNotMappedError, StudyResult
 from formula_ultimate.workbench.runs import (
     INTERRUPTED_ERROR,
     MAX_TELEMETRY_POINTS,
@@ -182,7 +182,14 @@ class ObservableFailureTests(_TempDir):
         self.assertEqual(manager.telemetry(crashed["run_id"])["time_s"], [])
 
     def test_unmapped_study_fails_with_message(self) -> None:
-        manager = self.manager()
+        # Work 306 owner decision: inject an unmapped placeholder so this test
+        # does not depend on whether the real corridor_lap study is mapped.
+        def not_mapped(study, parameters, seed):
+            raise StudyNotMappedError(
+                f"study {study.study_id} has a parameter schema but no model mapping yet"
+            )
+
+        manager = self.manager(executors={**EXECUTORS, "corridor_lap": not_mapped})
         run = manager.wait(manager.submit("corridor_lap", {}, 0)["run_id"])
         self.assertEqual(run["status"], "failed")
         self.assertIn("no model mapping", run["error"])
