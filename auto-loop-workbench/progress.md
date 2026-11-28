@@ -480,3 +480,36 @@ Open and resolved problem reports for workbench work. Format:
   (`GET /api/circuits`) and a 2D `track-map` (svg with a `path`) from
   `GET /api/corridors` polylines, and the `corridor_lap` car path (`x_m`,
   `y_m` telemetry) coloured by speed. Read e2e spec for `track-map` use.
+
+### Work 316: Circuit workspace, catalogue cards and 2D track map, Completed
+
+- Done: `ui/src/circuit/` (`geometry.ts` projection with one px/m scale and
+  y up, path strings, speed segments that break on null, 3-stop speed
+  colour; `TrackMap.tsx` `track-map` svg with centreline, car path coloured
+  by `speed_mps`, m/s legend, zoom-aware scale bar, corridor claim level;
+  `CircuitCatalogue.tsx` corridor toggle buttons and `circuit-card`s with the
+  "no centreline" note). `Viewport` takes optional `content`; `Shell` loads
+  circuits and corridors once on the first Circuit-workspace entry and
+  selects a completed `corridor_lap` run's `replay.corridor_id`. 12 new
+  Vitest tests (57 total).
+- Who: Codex wrote it (`artifacts/codex316_task.md`, log
+  `.loop/codex/20261129-063005.log`). Claude specified, reviewed and fixed
+  after review (`artifacts/trackmap_patch.py`): scale bar ignored zoom and
+  overflowed the viewBox, no-speed fallback joined across null samples,
+  legend overlapped the view label, two wrong Codex assertions; added two
+  tests. Codex again edited `ui/src/api/types.ts` (type-only); accepted.
+- Gates: 1 PASS, 2 PASS with `ui/node_modules` parked (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (build OK,
+  `Tests 57 passed`). 5 not run.
+- Problems: the Bash tool rejects commands with `$?`, `$(...)` or `${...}`
+  inside quotes; pass Codex a short prompt pointing at the task file
+  (`bash auto-loop-workbench/tools/codex.sh "Your full task specification is
+  in the file artifacts/codexNNN_task.md ..."`) and write patch scripts with
+  the Write tool. No flaky UI test this time.
+- Bugs: none opened or closed.
+- Next: Work 317, plan row "314": 3D viewport with three.js (Claude installs
+  an exact version with `npm --prefix ui install --save-exact three@<v>` and
+  `@types/three`), view cube and nav bar driving the 3D camera, and the
+  Timeline replaying a run (scrub time moves the car on the track map / 3D
+  view). Keep the default Simulate viewport `g` transform that
+  `Shell.test.tsx` reads.

@@ -1,5 +1,5 @@
 import { Box, Hand, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 export interface ViewTransform {
   scale: number;
@@ -11,6 +11,8 @@ interface ViewportProps {
   studyTitle: string;
   transform: ViewTransform;
   onTransform: (value: ViewTransform) => void;
+  content?: ReactNode;
+  className?: string;
 }
 
 const MIN_SCALE = 0.2;
@@ -18,7 +20,7 @@ const MAX_SCALE = 8;
 
 const clampScale = (scale: number) => Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
 
-export function Viewport({ studyTitle, transform, onTransform }: ViewportProps) {
+export function Viewport({ studyTitle, transform, onTransform, content, className }: ViewportProps) {
   const [view, setView] = useState('FRONT');
   const transformValue = `translate(${transform.offsetX} ${transform.offsetY}) scale(${transform.scale})`;
   const changeScale = (factor: number) => {
@@ -28,8 +30,8 @@ export function Viewport({ studyTitle, transform, onTransform }: ViewportProps) 
   const fit = () => onTransform({ scale: 1, offsetX: 0, offsetY: 0 });
 
   return (
-    <section className="fu-viewport" data-testid="viewport">
-      <svg viewBox="0 0 800 460" role="img" aria-label="CAD viewport">
+    <section className={`fu-viewport${className ? ` ${className}` : ''}`} data-testid="viewport">
+      {content ?? <svg viewBox="0 0 800 460" role="img" aria-label="CAD viewport">
         <defs>
           <pattern id="fu-grid" width="32" height="32" patternUnits="userSpaceOnUse">
             <path d="M 32 0 L 0 0 0 32" fill="none" stroke="var(--fu-border)" strokeWidth="1" />
@@ -50,7 +52,7 @@ export function Viewport({ studyTitle, transform, onTransform }: ViewportProps) 
             {studyTitle || 'No study loaded'}
           </text>
         </g>
-      </svg>
+      </svg>}
       <span className="fu-view-label">View: {view}</span>
       <div className="fu-view-cube" data-testid="view-cube">
         <span>VIEW</span>

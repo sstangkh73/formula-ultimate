@@ -413,3 +413,35 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   (`GET /api/circuits`) และ `track-map` 2 มิติ (svg ที่มี `path`) จาก polyline ของ
   `GET /api/corridors` และเส้นทางรถของ `corridor_lap` (เทเลเมทรี `x_m`, `y_m`)
   ระบายสีตามความเร็ว อ่านการใช้ `track-map` ใน e2e spec
+
+### Work 316: พื้นที่ทำงาน Circuit การ์ดแคตตาล็อก และแผนที่สนาม 2 มิติ, Completed
+
+- ทำแล้ว: `ui/src/circuit/` (`geometry.ts` การฉายที่ใช้สเกล px/m เดียวและแกน y
+  ชี้ขึ้น สตริง path ช่วงความเร็วที่ตัดเมื่อเจอ null สีความเร็ว 3 จุด;
+  `TrackMap.tsx` svg `track-map` ที่มีเส้นกลาง เส้นทางรถระบายสีตาม `speed_mps`
+  คำอธิบายสีเป็น m/s แถบสเกลที่คิดระดับซูม และระดับคำกล่าวอ้างของ corridor;
+  `CircuitCatalogue.tsx` ปุ่มสลับ corridor และ `circuit-card` พร้อมหมายเหตุ
+  "no centreline") `Viewport` รับ `content` แบบเลือกได้ `Shell` โหลดสนามและ
+  corridor ครั้งเดียวเมื่อเข้าพื้นที่ทำงาน Circuit ครั้งแรก และเลือก
+  `replay.corridor_id` ของการรัน `corridor_lap` ที่ completed ทดสอบ Vitest ใหม่
+  12 ตัว (รวม 57)
+- ผู้ทำ: Codex เขียน (`artifacts/codex316_task.md`, log
+  `.loop/codex/20261129-063005.log`) Claude เขียน spec รีวิว และแก้หลังรีวิว
+  (`artifacts/trackmap_patch.py`): แถบสเกลไม่คิดซูมและล้น viewBox, เส้นสำรองเมื่อ
+  ไม่มีความเร็วเชื่อมข้าม null, คำอธิบายสีทับป้าย view, assertion ของ Codex ผิด
+  สองจุด และเพิ่มเทสต์สองตัว Codex แก้ `ui/src/api/types.ts` อีก (เฉพาะชนิด)
+  ยอมรับแล้ว
+- Gate: 1 PASS, 2 PASS เมื่อย้าย `ui/node_modules` ออก (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (build OK,
+  `Tests 57 passed`) 5 ไม่ได้รัน
+- ปัญหา: เครื่องมือ Bash ปฏิเสธคำสั่งที่มี `$?`, `$(...)` หรือ `${...}` ในเครื่องหมาย
+  คำพูด ให้ส่ง prompt สั้นๆ ที่ชี้ไปยังไฟล์งานให้ Codex
+  (`bash auto-loop-workbench/tools/codex.sh "Your full task specification is
+  in the file artifacts/codexNNN_task.md ..."`) และเขียนสคริปต์แพตช์ด้วยเครื่องมือ
+  Write รอบนี้ไม่พบเทสต์ UI ที่ไม่เสถียร
+- บั๊ก: ไม่มีการเปิดหรือปิด
+- ถัดไป: Work 317 แผนแถว "314": วิวพอร์ต 3 มิติด้วย three.js (Claude ติดตั้ง
+  เวอร์ชันแน่นอนด้วย `npm --prefix ui install --save-exact three@<v>` และ
+  `@types/three`) view cube และ nav bar ควบคุมกล้อง 3 มิติ และ Timeline เล่นซ้ำ
+  การรัน (เลื่อนเวลาแล้วรถขยับบนแผนที่สนาม/มุมมอง 3 มิติ) ต้องคง `g` transform
+  ของวิวพอร์ต Simulate เริ่มต้นที่ `Shell.test.tsx` อ่านอยู่

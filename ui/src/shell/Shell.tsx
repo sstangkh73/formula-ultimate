@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { HelpCircle } from 'lucide-react';
-import { isTerminal, type RunRecord, type Study } from '../api/types';
+import { isTerminal, type Circuit, type Corridor, type RunRecord, type Study } from '../api/types';
 import type { Telemetry } from '../api/types';
 import { defaultDraft, parseParameterValue, parseSeed } from '../params/validation';
 import type { RunClient } from '../run/useRunManager';
@@ -16,6 +16,8 @@ import { StatusBar } from './StatusBar';
 import { Timeline } from './Timeline';
 import { useShortcuts } from './useShortcuts';
 import { Viewport } from './Viewport';
+import { CircuitCatalogue } from '../circuit/CircuitCatalogue';
+import { TrackMap } from '../circuit/TrackMap';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import type { WorkspaceId } from './workspaces';
 import './shell.css';
@@ -33,10 +35,11 @@ interface ShellProps {
   onStudyChange: (id: string) => void;
   error: string | null;
   runClient?: RunClient;
+  catalogueClient?: { listCircuits?: () => Promise<Circuit[]>; listCorridors?: () => Promise<Corridor[]> };
   pollIntervalMs?: number;
 }
 
-export function Shell({ studies, selectedStudyId, onStudyChange, error, runClient = {}, pollIntervalMs }: ShellProps) {
+export function Shell({ studies, selectedStudyId, onStudyChange, error, runClient = {}, catalogueClient, pollIntervalMs }: ShellProps) {
   const [workspace, setWorkspace] = useState<WorkspaceId>('simulate');
   const [logs, setLogs] = useState<string[]>([]);
   const [browserWidth, setBrowserWidth] = useState(220);
@@ -58,6 +61,43 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
   const runClientRef = useRef(runClient);
   runClientRef.current = runClient;
   const [telemetry, setTelemetry] = useState<TelemetryState | undefined>();
+  const [circuits, setCircuits] = useState<Circuit[]>([]);
+  const [corridors, setCorridors] = useState<Corridor[]>([]);
+  const [catalogueLoading, setCatalogueLoading] = useState(false);
+  const [catalogueError, setCatalogueError] = useState<string | null>(null);
+  const [selectedCorridorId, setSelectedCorridorId] = useState('');
+  const catalogueLoadedRef = useRef(false);
+  useEffect(() => {
+    if (workspace !== 'circuit' || catalogueLoadedRef.current) return;
+    catalogueLoadedRef.current = true;
+    setCatalogueLoading(true);
+    if (!catalogueClient?.listCircuits || !catalogueClient.listCorridors) {
+      const message = 'catalogue API not available';
+      setCatalogueError(message);
+      setCatalogueLoading(false);
+      log(`Catalogue error: ${message}`);
+      return;
+    }
+    Promise.all([catalogueClient.listCircuits(), catalogueClient.listCorridors()])
+      .then(([loadedCircuits, loadedCorridors]) => {
+        setCircuits(loadedCircuits);
+        setCorridors(loadedCorridors);
+        setSelectedCorridorId(loadedCorridors[0]?.corridor_id ?? '');
+      })
+      .catch((reason: unknown) => {
+        const message = reason instanceof Error ? reason.message : String(reason);
+        setCatalogueError(message);
+        log(`Catalogue error: ${message}`);
+      })
+      .finally(() => setCatalogueLoading(false));
+  }, [catalogueClient, log, workspace]);
+  useEffect(() => {
+    const record = resultRun?.record;
+    const corridorId = record?.study_id === 'corridor_lap' && record.status === 'completed' && typeof record.replay?.corridor_id === 'string'
+      ? record.replay.corridor_id
+      : null;
+    if (corridorId && corridors.some((corridor) => corridor.corridor_id === corridorId)) setSelectedCorridorId(corridorId);
+  }, [corridors, resultRun?.run_id, resultRun?.status]);
   useEffect(() => {
     if (!resultRun?.record) {
       setTelemetry(undefined);
@@ -152,6 +192,10 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
     stop();
   }, [log, stop]);
   const onFit = useCallback(() => setTransform({ scale: 1, offsetX: 0, offsetY: 0 }), []);
+  const selectedCorridor = corridors.find((corridor) => corridor.corridor_id === selectedCorridorId) ?? corridors[0];
+  const corridorTelemetry = selectedCorridor && telemetry?.state === 'ready' && resultRun?.record?.study_id === 'corridor_lap'
+    && telemetry.runId === resultRun.run_id && resultRun.record.status === 'completed'
+    && resultRun.record.replay?.corridor_id === selectedCorridor.corridor_id ? telemetry.telemetry : undefined;
 
   useShortcuts({ onRun, onStop, onFit });
 
@@ -206,7 +250,20 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
           className="fu-center-column"
           style={{ '--bottom-height': `${bottomHeight}px` } as CSSProperties}
         >
-          <Viewport studyTitle={study?.title ?? ''} transform={transform} onTransform={setTransform} />
+          <Viewport
+            studyTitle={study?.title ?? ''}
+            transform={transform}
+            onTransform={setTransform}
+            className={workspace === 'circuit' ? 'fu-viewport-circuit' : undefined}
+            content={workspace === 'circuit' ? (
+              <div className="fu-circuit-view">
+                <div className="fu-circuit-map-area">
+                  {selectedCorridor ? <TrackMap corridor={selectedCorridor} telemetry={corridorTelemetry} transform={transform} /> : <div className="fu-circuit-placeholder">{catalogueError ?? (catalogueLoading ? 'Loading corridors…' : 'No corridors available.')}</div>}
+                </div>
+                <CircuitCatalogue circuits={circuits} corridors={corridors} selectedCorridorId={selectedCorridor?.corridor_id ?? selectedCorridorId} onSelectCorridor={setSelectedCorridorId} loading={catalogueLoading} error={catalogueError} />
+              </div>
+            ) : undefined}
+          />
           <Splitter
             orientation="horizontal"
             size={bottomHeight}

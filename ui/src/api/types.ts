@@ -5,8 +5,8 @@ export interface Health { status: string; service?: string; version?: string; cl
 export interface MetricSpec { name: string; label: string; unit: string; direction: Direction }
 export interface ParameterSpec { name: string; label: string; unit: string; default: number; minimum: number; maximum: number; group: string; description: string }
 export interface Study { study_id: string; title: string; model?: string; model_version?: string; claim_level: string; description?: string; known_limits?: string[]; primary_metric: string; metrics: MetricSpec[]; parameters: ParameterSpec[] }
-export interface Circuit { circuit_id: string; name: string; lap_length_m: number; race_laps: number; [key: string]: unknown }
-export interface Corridor { corridor_id: string; closed_loop: boolean; points: [number, number][]; [key: string]: unknown }
+export interface Circuit { circuit_id: string; name: string; lap_length_m: number; race_laps: number; country?: string; turns?: number; has_centreline?: boolean; [key: string]: unknown }
+export interface Corridor { corridor_id: string; closed_loop: boolean; points: [number, number][]; length_m?: number; claim_level?: string; [key: string]: unknown }
 export interface RunRecord { run_id: string; study_id: string; status: RunStatus; outcome?: string; parameters?: Record<string, number>; seed?: number; metrics?: Record<string, number | null | string>; residuals?: Record<string, number | null | string> | null; claim_level?: string; replay?: Record<string, unknown>; result_sha256?: string; error?: string | null; [key: string]: unknown }
 export interface RunSummary { run_id: string; study_id: string; status: RunStatus; [key: string]: unknown }
 export interface TelemetryChannel { unit: string; values: Array<number | null> }
