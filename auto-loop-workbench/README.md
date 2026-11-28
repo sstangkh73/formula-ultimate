@@ -53,6 +53,16 @@ The runner must start on branch `loop/workbench-ui`.
   login error, a usage or rate limit, or a non-zero agent exit stops the loop
   with a `STOPPED:` line in `.loop/history.txt`. Fix the cause (for a login
   error run `claude`, then `/login`) and start the loop again.
+- **Quota failover (Work 307):** Claude leads. If Codex is out of quota,
+  `tools/codex.sh` exits 75 and Claude writes the code. If Claude is out, the
+  runner gives the iteration to Codex as lead; Codex writes a commit request
+  in `.loop/codex-commit/`, and the runner checks it, runs
+  `verify.ps1 -RegressionOnly` and commits. If both are out, the runner waits
+  until the earliest reset it can read (default 30 minutes), checks STOP every
+  minute, extends the time budget by the wait, and continues. A login failure
+  takes that agent out for the run. `-MaxWaitHours` (default 168) caps one
+  wait (exit 6). `history.txt` records `AGENT-LIMIT`, `WAIT`, `RESUME`,
+  `RUNNER-COMMIT` and `CODEX-COMMIT-REJECTED` lines.
 - **Watch:** `auto-loop-workbench/progress.md`, `git log`,
   `auto-loop-workbench/.loop/iter-*.log`, `auto-loop-workbench/.loop/history.txt`.
 - **Bugs:** `docs/problem_reports/` and the Bugs section of `progress.md`.

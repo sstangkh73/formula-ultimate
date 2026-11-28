@@ -24,6 +24,16 @@ codex exec --sandbox workspace-write --output-last-message "$last" "$rules
 $1" >"$log" 2>&1
 code=$?
 
+# Work 307: a Codex usage or rate limit gets its own exit code (75) so Claude takes over the
+# coding at once, and the runner learns when Codex can be tried again.
+if [ $code -ne 0 ] && tail -n 30 "$log" | grep -qiE 'usage limit|hit your (usage |session |weekly )?limit|rate limit|usage_limit_reached|insufficient_quota|quota exceeded|exceeded your current quota|429 Too Many Requests'; then
+  tail -n 30 "$log" > auto-loop-workbench/.loop/codex-limit.txt
+  echo "CODEX_UNAVAILABLE: Codex hit a usage or rate limit (exit=$code, full log: $log)."
+  echo "Write the code yourself under the PROMPT step 6 exception and record this log path."
+  tail -n 5 "$log"
+  exit 75
+fi
+
 echo "[codex exit=$code | full log: $log]"
 if [ -s "$last" ]; then
   cat "$last"

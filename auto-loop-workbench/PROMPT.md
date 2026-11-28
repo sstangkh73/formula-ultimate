@@ -56,6 +56,14 @@ dependencies, with exact versions only (`npm --prefix ui install --save-exact
    - The only exception: `tools/codex.sh` fails or Codex cannot finish after
      two attempts. Then you may write the code, and the result file, progress
      entry and commit body must give the Codex log path and the error.
+   - **Codex out of quota (Work 307):** if `tools/codex.sh` exits 75
+     (`CODEX_UNAVAILABLE`), or the loop context says Codex is unavailable, do
+     not retry Codex in this iteration: write the code yourself at once under
+     the exception above. The runner tries Codex again after its reset.
+   - **You may be cut off.** If you run out of quota mid-iteration, the runner
+     gives the next iteration to Codex as lead (or waits when both are out).
+     Keep the plan file current as you work so the next agent can finish
+     your item from the leftover changes.
    - `Done by:` names what Codex wrote and what you changed after review.
      "Codex not used" is allowed only for items with no code change (docs,
      plan or progress only) or for the exception above.

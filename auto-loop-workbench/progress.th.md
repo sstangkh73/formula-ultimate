@@ -147,3 +147,11 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - ถัดไป: Work 306 setups (บันทึก/แสดงรายการ, เก็บถาวร) และการเปรียบเทียบรัน
   (`POST/GET /api/setups`, `GET /api/compare`) ใช้เลขว่างถัดไป ถ้ามนุษย์แก้เทสต์แล้ว
   ให้ทำตัวรัน `corridor_lap` ก่อน
+
+### Work 307: สลับ agent อัตโนมัติ และรอแล้วทำต่อ (session ของเจ้าของ), Completed
+
+- ทำแล้ว: เมื่อ Claude โควต้าหมด Codex เป็นตัวนำในรอบนั้น และ runner commit ให้จาก `.loop/codex-commit/`
+  หลังตรวจคำขอและรัน `verify.ps1 -RegressionOnly`; เมื่อ Codex หมด `tools/codex.sh` exit 75 และ Claude เขียนโค้ดเอง;
+  เมื่อหมดทั้งสอง runner รอจนถึงเวลารีเซ็ตที่เร็วที่สุดแล้วทำต่อ เทสต์: `tests/test_workbench_loop_failover.py`
+- ผู้ทำ: Claude (session แบบโต้ตอบกับเจ้าของโปรเจกต์)
+- เลข work: item นี้ใช้เลข 307 Work 306 (ตัวรัน `corridor_lap`) ยังว่างและทำต่อเป็นลำดับถัดไป หลังจากนั้นใช้เลขว่างถัดไป (308)

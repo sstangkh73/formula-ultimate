@@ -178,3 +178,16 @@ Open and resolved problem reports for workbench work. Format:
   (`POST/GET /api/setups`, `GET /api/compare`). Use the next free number;
   if the human has fixed the test by then, do the `corridor_lap` executor
   first.
+
+### Work 307: agent failover and wait-and-resume (owner session), Completed
+
+- Done: when Claude is out of quota, Codex leads the iteration and the runner
+  commits for it from `.loop/codex-commit/` after checking the request and
+  running `verify.ps1 -RegressionOnly`; when Codex is out, `tools/codex.sh`
+  exits 75 and Claude writes the code; when both are out, the runner waits
+  for the earliest reset and continues. Tests:
+  `tests/test_workbench_loop_failover.py`.
+- Who: Claude (interactive session with the project owner).
+- Numbering: 307 is taken by this item. Work 306 (the `corridor_lap`
+  executor) is still free and comes next; after it, use the next free number
+  (308).

@@ -50,6 +50,12 @@ runner ต้องเริ่มบน branch `loop/workbench-ui`
 - **agent ทำงานไม่ได้ (exit code 5, Work 301):** runner ส่ง probe ไปที่ `claude -p` ก่อน verify รอบแรก และตรวจทุกรอบ
   ที่ไม่มีการเปลี่ยนแปลง ถ้าเจอ login error, usage หรือ rate limit, หรือ agent exit ไม่เป็นศูนย์ ลูปจะหยุดและเขียนบรรทัด
   `STOPPED:` ลง `.loop/history.txt` ให้แก้สาเหตุ (ถ้า login error ให้รัน `claude` แล้ว `/login`) แล้วเริ่มลูปใหม่
+- **สลับเมื่อโควต้าหมด (Work 307):** Claude เป็นตัวนำ ถ้า Codex โควต้าหมด `tools/codex.sh` exit 75 และ Claude เขียนโค้ดเอง
+  ถ้า Claude หมด runner ให้ Codex เป็นตัวนำในรอบนั้น Codex เขียนคำขอ commit ไว้ใน `.loop/codex-commit/` แล้ว runner
+  ตรวจคำขอ รัน `verify.ps1 -RegressionOnly` และ commit ให้ ถ้าหมดทั้งสอง runner รอจนถึงเวลารีเซ็ตที่เร็วที่สุดที่อ่านได้
+  (ค่าเริ่มต้น 30 นาที) ตรวจ STOP ทุกนาที ขยายงบเวลาเท่ากับเวลาที่รอ แล้วทำต่อ agent ที่ login ไม่ผ่านจะไม่ถูกใช้ตลอดการรันนั้น
+  `-MaxWaitHours` (ค่าเริ่มต้น 168) จำกัดการรอแต่ละครั้ง (exit 6) `history.txt` บันทึกบรรทัด `AGENT-LIMIT`, `WAIT`,
+  `RESUME`, `RUNNER-COMMIT` และ `CODEX-COMMIT-REJECTED`
 - **ติดตาม:** `auto-loop-workbench/progress.md`, `git log`, `auto-loop-workbench/.loop/iter-*.log`,
   `auto-loop-workbench/.loop/history.txt`
 - **บั๊ก:** `docs/problem_reports/` และหัวข้อ Bugs ใน `progress.md`
