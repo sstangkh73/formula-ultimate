@@ -25,7 +25,14 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - [Resolved] docs/problem_reports/2026-11-28_301_workbench-loop-ignores-agent-login-failure.md: runner วนรอบและรัน verify ต่อทั้งที่ `claude -p` login ไม่ได้ (เกิดใน a468cfd/Work 300, แก้ใน Work 301)
 - [Resolved] docs/problem_reports/2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md: `tests/test_workbench_runs.py::test_unmapped_study_fails_with_message` ยืนยันว่าการศึกษา `corridor_lap` จริงไม่มีโมเดล การเชื่อมโมเดลจึงทำให้ Gate 2 ล้ม และไฟล์ถูกป้องกัน (เกิดใน 3c471a7/Work 304, เซสชันของเจ้าของแก้เทสต์ใน 3327812, ปิดใน Work 306)
 
+- [Open] docs/problem_reports/2026-11-29_308_bridge-test-resolves-wsl-bash.md: `tests/test_workbench_loop_failover.py::CodexBridgeTest` รัน `shutil.which("bash")` ซึ่งใน environment ของ runner คือตัวเรียก WSL (`WindowsApps\bash.EXE`) ที่เปิด path แบบ Windows ไม่ได้ Gate 2 จึงล้มทุกครั้งที่ runner รัน verify (เกิดใน dbb2904/Work 307, ต้องให้เจ้าของแก้, เปิดใน Work 308)
+
 ## ต้องให้มนุษย์ตัดสินใจ
+
+- **verify ของ runner ทำให้ Gate 2 ล้มที่เทสต์ Codex bridge (เปิดใน Work 308)**
+  ดูรายงาน 308 ที่ยังเปิด เทสต์และ runner ได้รับการป้องกัน ทางเลือก: ให้เทสต์เลือก
+  Git Bash ก่อน (แนะนำ) หรือวาง `C:\Program Files\Git\usr\bin` ไว้ก่อน `WindowsApps`
+  ใน `PATH` ของ runner Gate 2 ผ่านใน shell ของเอเจนต์ ลูปจึง commit ต่อได้
 
 - **`corridor_lap` ถูกบล็อกโดยเทสต์ที่ถูกป้องกัน** ดูรายงานที่เปิดอยู่ด้านบน
   แนะนำ: เจ้าของแก้เทสต์นั้นให้ฉีด executor ที่ไม่มีโมเดล
@@ -181,3 +188,21 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - บั๊ก: ปิด `2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md`
 - ถัดไป: Work 308 setups (บันทึก/แสดงรายการ, เก็บถาวร) และการเปรียบเทียบรัน
   (`POST/GET /api/setups`, `GET /api/compare`) เลข 307 ใช้ไปแล้ว
+
+### Work 308: setup และการเปรียบเทียบการรัน, Completed
+
+- ทำแล้ว: `workbench/setups.py` (`SetupStore` เก็บถาวรใต้ `data_dir/setups/`),
+  `workbench/compare.py` (`compare_runs` 2 ถึง 10 การรันของการศึกษาเดียวกัน delta ที่เป็น
+  `null` ไม่ถูกเปลี่ยนเป็น 0), `POST/GET /api/setups`, `GET /api/setups/{id}`,
+  `GET /api/compare`, `tests/test_workbench_setups_compare.py` (6 เทสต์)
+- ผู้ทำ: Codex เขียนโมดูล route และเทสต์จาก `artifacts/codex308_task.md`
+  (log `.loop/codex/20261129-015129.log`) Claude รีวิว เสริมเทสต์ และเขียนเอกสาร
+- Gate: 1 PASS, 2 PASS (`Ran 1246 tests`, `OK (skipped=11)`), 3 FAIL ตามคาด
+  (`failures=5` ลดจาก 7; `test_setups` และ `test_compare` ผ่าน; เหลือ sweeps,
+  optimizer, assistant) ยังไม่ถึง Gate 4 และ 5
+- ปัญหา: verify ของ runner (01:49) ทำให้ Gate 2 ล้มที่ `test_bridge_has_quota_exit_code`
+  อีกครั้ง พบสาเหตุ: ตัวเรียก `bash` ของ WSL อยู่ต้น `PATH` ของ runner รายงานให้เจ้าของแล้ว
+  (ดู Bugs)
+- บั๊ก: เปิด `2026-11-29_308_bridge-test-resolves-wsl-bash.md`
+- ถัดไป: Work 309 parameter sweep แบบ 1D และ 2D ไม่เกิน 400 จุด ตรวจค่า (422)
+  `POST /api/sweeps`, `GET /api/sweeps/{id}` รันแต่ละจุดผ่าน `RunManager` ให้มี `run_id`

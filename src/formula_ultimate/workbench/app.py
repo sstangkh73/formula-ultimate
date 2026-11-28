@@ -12,6 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from formula_ultimate.workbench import CLAIM_LEVEL, WORKBENCH_VERSION
 from formula_ultimate.workbench.catalogues import list_circuits, list_corridors
 from formula_ultimate.workbench.runs import RunManager
+from formula_ultimate.workbench.setups import SetupStore, SetupValidationError
+from formula_ultimate.workbench.compare import CompareError, compare_runs
 from formula_ultimate.workbench.studies import (
     ParameterValidationError,
     get_study,
@@ -33,6 +35,7 @@ def create_app(data_dir: str | Path, static_dir: str | Path | None = None) -> Fa
     data_path.mkdir(parents=True, exist_ok=True)
 
     runs = RunManager(data_path)
+    setups = SetupStore(data_path)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -42,6 +45,7 @@ def create_app(data_dir: str | Path, static_dir: str | Path | None = None) -> Fa
     app = FastAPI(title="Formula Ultimate Workbench", version=WORKBENCH_VERSION, lifespan=lifespan)
     app.state.data_dir = data_path
     app.state.runs = runs
+    app.state.setups = setups
 
     @app.get("/api/health")
     def health() -> dict:
@@ -101,6 +105,45 @@ def create_app(data_dir: str | Path, static_dir: str | Path | None = None) -> Fa
             return runs.telemetry(run_id)
         except KeyError:
             raise HTTPException(status_code=404, detail=f"unknown run: {run_id}") from None
+
+    @app.post("/api/setups", status_code=201)
+    def create_setup(body: dict = Body(...)) -> dict:
+        study_id = body.get("study_id")
+        if not isinstance(study_id, str):
+            raise HTTPException(status_code=422, detail="study_id: must be a string")
+        try:
+            return setups.create(body.get("name"), study_id, body.get("parameters"))
+        except KeyError:
+            raise HTTPException(status_code=404, detail=f"unknown study: {study_id}") from None
+        except (ParameterValidationError, SetupValidationError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @app.get("/api/setups")
+    def list_setups() -> list[dict]:
+        return setups.list()
+
+    @app.get("/api/setups/{setup_id}")
+    def get_setup(setup_id: str) -> dict:
+        try:
+            return setups.get(setup_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail=f"unknown setup: {setup_id}") from None
+
+    @app.get("/api/compare")
+    def compare(run_ids: str | None = None) -> dict:
+        ids = [] if run_ids is None else [item.strip() for item in run_ids.split(",") if item.strip()]
+        if not ids:
+            raise HTTPException(status_code=422, detail="run_ids: must not be empty")
+        records = []
+        for run_id in ids:
+            try:
+                records.append(runs.get(run_id))
+            except KeyError:
+                raise HTTPException(status_code=404, detail=f"unknown run: {run_id}") from None
+        try:
+            return compare_runs(records)
+        except CompareError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
 
     # Mounted last so the API routes take precedence over the static UI.
     if static_dir is not None:

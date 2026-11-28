@@ -32,7 +32,15 @@ Open and resolved problem reports for workbench work. Format:
 - [Resolved] docs/problem_reports/2026-11-28_301_workbench-loop-ignores-agent-login-failure.md: the runner kept iterating and ran verify while `claude -p` could not log in (introduced in a468cfd/Work 300, fixed in Work 301)
 - [Resolved, Work 306; test changed by the owner session in 3327812] docs/problem_reports/2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md: `tests/test_workbench_runs.py::test_unmapped_study_fails_with_message` asserts that the real `corridor_lap` study has no model mapping, so mapping it breaks Gate 2; the file is protected (introduced in 3c471a7/Work 304, fix needs a human, planned as Work 306)
 
+- [Open] docs/problem_reports/2026-11-29_308_bridge-test-resolves-wsl-bash.md: `tests/test_workbench_loop_failover.py::CodexBridgeTest` runs `shutil.which("bash")`, which in the runner's environment is the WSL launcher (`WindowsApps\bash.EXE`) that cannot open a Windows path, so Gate 2 fails in every runner verify (introduced in dbb2904/Work 307, needs the owner; opened in Work 308)
+
 ## Needs a human decision
+
+- **Runner verify fails Gate 2 on the Codex bridge test (opened Work 308).**
+  See the open 308 report. The test and the runner are protected. Options:
+  make the test prefer Git Bash (recommended), or put
+  `C:\Program Files\Git\usr\bin` before `WindowsApps` on the runner `PATH`.
+  Gate 2 passes in the agent's shell, so the loop keeps committing.
 
 - **`corridor_lap` is blocked by a protected test.** See the open report
   above. Recommended: the owner changes that test to inject an unmapped
@@ -223,3 +231,24 @@ Open and resolved problem reports for workbench work. Format:
 - Bugs: resolved `2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md`.
 - Next: Work 308 setups (save/list, persisted) and run comparison
   (`POST/GET /api/setups`, `GET /api/compare`). 307 is taken.
+
+### Work 308: setups and run comparison, Completed
+
+- Done: `workbench/setups.py` (`SetupStore`, persisted under
+  `data_dir/setups/`), `workbench/compare.py` (`compare_runs`, 2 to 10 runs
+  of one study, `null` deltas never turned into 0), `POST/GET /api/setups`,
+  `GET /api/setups/{id}`, `GET /api/compare`,
+  `tests/test_workbench_setups_compare.py` (6 tests).
+- Who: Codex wrote the modules, routes and tests from
+  `artifacts/codex308_task.md` (log `.loop/codex/20261129-015129.log`).
+  Claude reviewed, strengthened the tests and wrote the docs.
+- Gates: 1 PASS, 2 PASS (`Ran 1246 tests`, `OK (skipped=11)`), 3 FAIL as
+  expected (`failures=5`, down from 7; `test_setups` and `test_compare` pass;
+  left: sweeps, optimizer, assistant). Gates 4 and 5 not reached.
+- Problems: the runner's verify (01:49) failed Gate 2 on
+  `test_bridge_has_quota_exit_code` again. Cause found: WSL `bash` launcher
+  first on the runner `PATH`. Reported for the owner (see Bugs).
+- Bugs: opened `2026-11-29_308_bridge-test-resolves-wsl-bash.md`.
+- Next: Work 309 parameter sweeps, 1D and 2D, at most 400 points, values
+  validated (422), `POST /api/sweeps`, `GET /api/sweeps/{id}`; run points
+  through `RunManager` so each has a `run_id`.
