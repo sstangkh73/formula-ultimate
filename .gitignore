@@ -29,3 +29,9 @@ Thumbs.db
 
 # Private material data and material-value reports (never publish)
 /private/
+
+# Workbench UI (Work 300)
+node_modules/
+ui/e2e-acceptance/
+ui/test-results/
+ui/playwright-report/

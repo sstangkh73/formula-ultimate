@@ -1,0 +1,182 @@
+# Formula Ultimate Workbench v1: Detailed Plan
+
+Thai companion: `PLAN.th.md`
+
+Status: Active (set by Work 300). Executed by the auto-loop in
+`auto-loop-workbench/`, one work item per iteration, in the order below.
+
+## 1. Purpose
+
+Entry for the STEM2Connect AI Hackathon. The entry is a **vehicle experiment
+and tuning platform**, not the project's research goal (free-topology vehicle
+discovery). Users set up a car, choose a circuit, run a simulation, read the
+telemetry, tune the setup and ask AI for help, all by clicking in a UI. The
+CLI is no longer needed.
+
+The physics stays in the existing, tested Python models. The workbench adds
+an HTTP API around them and a browser UI on top. Every result keeps its
+claim level (Level-0, synthetic or reduced-order), its conservation
+residuals, and its deterministic replay metadata.
+
+## 2. Users and look
+
+- Users: STEM students and engineering students. Most have used a parametric
+  3D CAD program.
+- Visual reference: the parametric 3D CAD layout used by Autodesk Fusion
+  (the same pattern is used by SolidWorks and Inventor): application menu
+  and quick-access bar, a workspace switcher, a ribbon of grouped commands,
+  a browser tree on the left, a central viewport with a view cube and a
+  navigation bar, command and property panels on the right, a timeline at
+  the bottom, and a status bar.
+- We copy the **layout pattern only**. No logos, icons, names, colours or
+  other brand assets of any CAD vendor. Icons come from an open-source set
+  (Lucide).
+- Dark theme, monospace numbers, an SI unit next to every value.
+
+```
+┌ [≡ File] [save][undo][redo]        Formula Ultimate Workbench            [?] ┐
+├ Workspace ▾ │ SETUP │ CIRCUIT │ SIMULATE │ RESULTS │ AI TUNE │                 │
+├ Ribbon: [New Study ▾] [Vehicle: Mass Energy Thermal] [Run ▶ Stop ■ Sweep ▾]   │
+├ BROWSER ─────────┬──────────────────────────────────┬ PARAMETERS ─────────────┤
+│ ▾ Setup A        │  Viewport: track map / 3D        │ Tractive force [4500] N │
+│   ▸ Powertrain   │  car position, speed colouring   │ Onboard energy [ … ] J  │
+│   ▸ Energy store │                       [view cube] │ ⚠ Level-0 synthetic     │
+│ ▸ Circuit        │ [pan][zoom][fit][display]        │        [OK] [Cancel]    │
+│ ▸ Studies / Runs ├──────────────────────────────────┴─────────────────────────┤
+│                  │ Telemetry | Residuals | Console | Replay                     │
+├ TIMELINE ◀ ▶ ⏯ ──●──────── t = 42.3 s │ Run 1 · Run 2 · Run 3                  │
+└ Status: completed · seed 0 · race-level0-v1 · sha256 9f3a…                     ┘
+```
+
+| CAD element | Workbench meaning |
+|---|---|
+| Workspace switcher | Setup / Circuit / Simulate / Results / AI Tune. Each one changes the ribbon. |
+| Browser tree | Vehicle parameter groups, circuit, studies, runs. Right-click: duplicate, rename, compare. |
+| Command / property panel | Schema-driven parameter form: unit, bounds, tooltip, validation error, OK/Cancel. |
+| View cube + navigation bar | Orient, pan, zoom and fit the track map or 3D view. |
+| Timeline | Replay a run in time, and the history of runs. |
+| Shortcuts | `R` run, `Esc` stop, `F` fit view. |
+
+## 3. Architecture
+
+```
+ui/ (React + TypeScript + Vite)  ⇄ HTTP/JSON ⇄  formula_ultimate.workbench (FastAPI)
+  CAD-style shell, charts, maps,                  study registry, run manager,
+  3D view, tuning and AI panels                   sweeps, optimizer, assistant
+                                                      │
+                                                      ▼
+                         formula_ultimate.physics / simulation (unchanged)
+```
+
+- `src/formula_ultimate/workbench/`: Python API, run manager, persistence
+  in a data directory (default `artifacts/workbench/`, gitignored).
+- `ui/`: the frontend. `npm run build` writes `ui/dist/`, which the API
+  serves, so one command starts the whole app on `127.0.0.1`.
+- The API binds to localhost by default.
+- The HTTP contract is fixed by `auto-loop-workbench/GOAL.md` and checked by
+  `auto-loop-workbench/acceptance/`.
+
+## 4. Studies (what a user can run)
+
+| `study_id` | Model | What the user tunes | What the user reads |
+|---|---|---|---|
+| `full_race` | `physics/race.py` `run_full_race` on a catalogue circuit | tractive force, onboard energy, waste heat, auxiliary power, cooling command, time step | race time, energy used, temperature, derating, energy residuals |
+| `digital_race` | `physics/digital_race.py` `run_digital_race` | lap pace commands, weather/traffic events, degradation and damage limits, seed | race time, degradation, damage, reliability events |
+| `corridor_lap` | `simulation/integrated_lap_gate.py` on a synthetic corridor | throttle, heading gain, cross-track gain, steer limit | lap time, path on the map, cross-track error, suspension travel, energy residual |
+
+Known limit: the real-circuit catalogue has no centreline geometry, so the
+closed-loop lap runs only on synthetic corridors. Every study shows this in
+its claim level.
+
+## 5. Work items (executed in this order)
+
+Each item is one loop iteration: bilingual plan, implementation (Codex for
+bounded code, Claude for design and review), tests, bilingual result, one
+descriptive commit.
+
+### Phase 1: backend API
+
+| Work | Item | Done when |
+|---|---|---|
+| 301 | Package skeleton: `create_app`, `/api/health`, `python -m formula_ultimate.workbench`, optional dependency group `workbench` in `pyproject.toml`, tests skipped when FastAPI is absent (CI installs only numpy) | health test passes, CLI starts |
+| 302 | Study registry and parameter schema (name, label, unit, default, bounds, group, description), metrics with direction, `full_race` mapping | `/api/studies` acceptance tests pass |
+| 303 | Run manager: thread pool, run states, persistence, `result_sha256`, telemetry with downsampling, observable failures | run and telemetry acceptance tests pass for `full_race` |
+| 304 | `digital_race` and `corridor_lap` studies, `/api/circuits`, `/api/corridors` with polylines | all three studies run |
+| 305 | Setups (save/list, persisted) and run comparison | setup and compare tests pass |
+| 306 | Parameter sweeps, 1D and 2D, grid limit | sweep tests pass |
+| 307 | Seeded optimizer (numpy only, bounded variables, budget, baseline included) | optimizer tests pass |
+| 308 | AI assistant: `fake` provider for tests, Anthropic provider through the official SDK when `ANTHROPIC_API_KEY` is set, `503` otherwise. Suggestions are validated against the schema and are untested until run | assistant tests pass; the whole API suite is green |
+
+### Phase 2: UI shell
+
+| Work | Item |
+|---|---|
+| 309 | Scaffold `ui/` (Vite, React, TypeScript, Vitest), design tokens, dark theme, API client; FastAPI serves `ui/dist` |
+| 310 | CAD layout: app menu, quick access, workspace switcher, ribbon per workspace, browser tree, property panel, bottom panel tabs, timeline, status bar, resizable splitters, shortcuts |
+| 311 | Schema-driven property panel (units, bounds, inline errors, OK/Cancel), study selection, run/stop, run history |
+
+### Phase 3: scientific visualisation
+
+| Work | Item |
+|---|---|
+| 312 | Telemetry charts with one shared cursor, event markers, Residuals tab (out-of-tolerance highlighted), Console tab, Replay tab with metadata and hash |
+| 313 | Circuit workspace: catalogue cards and a 2D track map from corridor polylines with the car's path coloured by speed |
+| 314 | 3D viewport (three.js) with view cube and navigation bar; timeline replay moves the car |
+
+### Phase 4: tuning
+
+| Work | Item |
+|---|---|
+| 315 | Setups save/load and diff, run comparison overlay with deltas |
+| 316 | Sweep panel and heatmap of the primary metric |
+
+### Phase 5: AI
+
+| Work | Item |
+|---|---|
+| 317 | AI Tune workspace: optimizer panel with live progress and best setup, assistant panel that explains a run and turns a suggestion into a new run |
+
+### Phase 6: end-to-end acceptance
+
+| Work | Item |
+|---|---|
+| 318 | Install Playwright (exact version), make the human-owned e2e spec pass on Edge, fix what it finds |
+
+### Phase 7: hand-in
+
+| Work | Item |
+|---|---|
+| 319 | `scripts/run_workbench.ps1` (build and start in one command), demo setups, workbench user guide (English and Thai), screenshots under `artifacts/` |
+
+The loop may split an item into more numbered items. It must not reorder
+phases unless a later item blocks an earlier one, and it records why.
+
+## 6. Quality rules
+
+- Gate 1 (material boundary) and Gate 2 (whole repository suite) must pass
+  before every commit. Gate 3 (API acceptance), Gate 4 (UI build and unit
+  tests) and Gate 5 (e2e) define "done".
+- Physics errors are shown to the user, never hidden or clamped.
+- Same parameters and seed give the same `result_sha256`.
+- Commit messages explain the change in a full subject line and a body. Names
+  like "Auto 1" or "iteration 3" are forbidden.
+- A bug found in already-committed work gets a bilingual problem report in
+  `docs/problem_reports/` and its own fix work item with a regression test.
+
+## 7. Non-goals
+
+- No change to physics models or to research goal v2.
+- No claim of physical validation. The UI says "Level-0" on every result.
+- No cloud hosting, accounts or multi-user features.
+- No real-circuit lap simulation until licensed centreline data with
+  recorded provenance exists.
+
+## 8. Risks
+
+| Risk | Mitigation |
+|---|---|
+| A long default run makes the UI feel slow | defaults chosen so one run finishes in a few seconds; sweeps and optimizer run in the background |
+| Users read Level-0 numbers as real lap times | claim badge on every result, wording in the user guide |
+| Codex has no network | Claude in the loop installs packages with exact versions |
+| Contract written before code | contract tests only public behaviour |
+| Budget | `-MaxIterations` and `-MaxHours` bound every run |
