@@ -95,3 +95,28 @@ Open and resolved problem reports for workbench work. Format:
   ≤ 5000 points, model errors → `invalid`/`failed` with `error`,
   `POST/GET /api/runs`, 422 from `ParameterValidationError`). This item is
   well bounded, so it is a good Codex candidate.
+
+### Work 304: run manager for `full_race`, Completed
+
+- Done: `workbench/executors.py` (`run_full_race_study`, `StudyResult`,
+  `ModelInputError`, `EXECUTORS`), `workbench/runs.py` (`RunManager`, thread
+  pool, atomic persistence under `data_dir/runs/`, reload, `result_sha256`,
+  telemetry ≤ 5000 points), `POST/GET /api/runs`, `GET /api/runs/{id}`,
+  `GET /api/runs/{id}/telemetry`, `tests/test_workbench_runs.py` (16 tests).
+- Who: Claude (design of the run record, status mapping and hash; Codex not
+  used).
+- Gates: 1 PASS, 2 PASS (`Ran 1205 tests`, `OK (skipped=11)`), 3 FAIL as
+  expected (`failures=12`, down from 19; validation, persistence,
+  determinism and the `full_race` run and telemetry subtests now pass).
+  Gates 4 and 5 not reached.
+- Decisions: model outcomes `finished`/`depleted`/`failed`/`timeout` give
+  status `completed` with that `outcome`; model `invalid` → status `invalid`;
+  other exceptions → `failed`. `race_time_s` is `null` unless finished.
+  Unmapped studies end `failed` with "no model mapping yet".
+- Problems: `echo "exit=$?"` after a command needs approval; redirect verify
+  output to `artifacts/verify<NNN>.txt` and read it with the Grep tool.
+- Bugs: none opened or closed.
+- Next: Work 305 `digital_race` and `corridor_lap` executors (add to
+  `EXECUTORS` in `executors.py`), `/api/circuits`, `/api/corridors` with
+  polylines (≥ 50 points, closed loops within 0.5 m). Telemetry for
+  `corridor_lap` must include `x_m` and `y_m`.

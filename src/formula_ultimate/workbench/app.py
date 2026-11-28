@@ -2,13 +2,28 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
 from formula_ultimate.workbench import CLAIM_LEVEL, WORKBENCH_VERSION
-from formula_ultimate.workbench.studies import get_study, list_studies
+from formula_ultimate.workbench.runs import RunManager
+from formula_ultimate.workbench.studies import (
+    ParameterValidationError,
+    get_study,
+    list_studies,
+)
+
+
+def _validate_seed(value: Any) -> int:
+    if value is None:
+        return 0
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise HTTPException(status_code=422, detail="seed: must be an integer")
+    return value
 
 
 def create_app(data_dir: str | Path, static_dir: str | Path | None = None) -> FastAPI:
@@ -16,8 +31,16 @@ def create_app(data_dir: str | Path, static_dir: str | Path | None = None) -> Fa
     data_path = Path(data_dir)
     data_path.mkdir(parents=True, exist_ok=True)
 
-    app = FastAPI(title="Formula Ultimate Workbench", version=WORKBENCH_VERSION)
+    runs = RunManager(data_path)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        yield
+        runs.shutdown()
+
+    app = FastAPI(title="Formula Ultimate Workbench", version=WORKBENCH_VERSION, lifespan=lifespan)
     app.state.data_dir = data_path
+    app.state.runs = runs
 
     @app.get("/api/health")
     def health() -> dict:
@@ -38,6 +61,37 @@ def create_app(data_dir: str | Path, static_dir: str | Path | None = None) -> Fa
             return get_study(study_id).to_dict()
         except KeyError:
             raise HTTPException(status_code=404, detail=f"unknown study: {study_id}") from None
+
+    @app.post("/api/runs", status_code=202)
+    def create_run(body: dict = Body(...)) -> dict:
+        study_id = body.get("study_id")
+        if not isinstance(study_id, str):
+            raise HTTPException(status_code=422, detail="study_id: must be a string")
+        seed = _validate_seed(body.get("seed", 0))
+        try:
+            return runs.submit(study_id, body.get("parameters"), seed)
+        except KeyError:
+            raise HTTPException(status_code=404, detail=f"unknown study: {study_id}") from None
+        except ParameterValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @app.get("/api/runs")
+    def list_runs() -> list[dict]:
+        return runs.list()
+
+    @app.get("/api/runs/{run_id}")
+    def get_run(run_id: str) -> dict:
+        try:
+            return runs.get(run_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail=f"unknown run: {run_id}") from None
+
+    @app.get("/api/runs/{run_id}/telemetry")
+    def get_telemetry(run_id: str) -> dict:
+        try:
+            return runs.telemetry(run_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail=f"unknown run: {run_id}") from None
 
     # Mounted last so the API routes take precedence over the static UI.
     if static_dir is not None:

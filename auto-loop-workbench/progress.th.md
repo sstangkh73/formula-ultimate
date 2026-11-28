@@ -74,3 +74,25 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - ถัดไป: Work 304 run manager สำหรับ `full_race` (thread pool, สถานะ, เก็บถาวรใน `data_dir`, `result_sha256`,
   telemetry ลดเหลือ ≤ 5000 จุด, ข้อผิดพลาดของโมเดล → `invalid`/`failed` พร้อม `error`, `POST/GET /api/runs`,
   422 จาก `ParameterValidationError`) งานนี้มีขอบเขตชัดเจน เหมาะให้ Codex ทำ
+
+### Work 304: run manager สำหรับ `full_race`, Completed
+
+- ทำแล้ว: `workbench/executors.py` (`run_full_race_study`, `StudyResult`,
+  `ModelInputError`, `EXECUTORS`), `workbench/runs.py` (`RunManager`, thread
+  pool, บันทึกแบบ atomic ใต้ `data_dir/runs/`, โหลดกลับ, `result_sha256`,
+  telemetry ≤ 5000 จุด), `POST/GET /api/runs`, `GET /api/runs/{id}`,
+  `GET /api/runs/{id}/telemetry`, `tests/test_workbench_runs.py` (16 test)
+- ผู้ทำ: Claude (ออกแบบเรคอร์ดการรัน การแมปสถานะ และ hash; ไม่ได้ใช้ Codex)
+- Gate: 1 PASS, 2 PASS (`Ran 1205 tests`, `OK (skipped=11)`), 3 FAIL ตามคาด
+  (`failures=12` ลดจาก 19; การตรวจสอบอินพุต, persistence, determinism และ
+  subtest การรันและ telemetry ของ `full_race` ผ่านแล้ว) Gate 4 และ 5 ยังไม่ถึง
+- การตัดสินใจ: outcome ของโมเดล `finished`/`depleted`/`failed`/`timeout` ให้สถานะ
+  `completed` พร้อม `outcome` นั้น; โมเดล `invalid` → สถานะ `invalid`;
+  exception อื่น → `failed` `race_time_s` เป็น `null` เว้นแต่จบการแข่ง study ที่ยัง
+  ไม่แมปจบเป็น `failed` พร้อม "no model mapping yet"
+- ปัญหา: `echo "exit=$?"` ต่อท้ายคำสั่งต้องขออนุมัติ ให้ redirect ผล verify ไปที่
+  `artifacts/verify<NNN>.txt` แล้วอ่านด้วยเครื่องมือ Grep
+- บั๊ก: ไม่มีเปิดหรือปิด
+- ถัดไป: Work 305 executor ของ `digital_race` และ `corridor_lap` (เพิ่มใน
+  `EXECUTORS` ใน `executors.py`), `/api/circuits`, `/api/corridors` พร้อม polyline
+  (≥ 50 จุด, วงปิดห่างไม่เกิน 0.5 m) telemetry ของ `corridor_lap` ต้องมี `x_m` และ `y_m`
