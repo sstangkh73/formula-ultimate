@@ -252,3 +252,34 @@ Open and resolved problem reports for workbench work. Format:
 - Next: Work 309 parameter sweeps, 1D and 2D, at most 400 points, values
   validated (422), `POST /api/sweeps`, `GET /api/sweeps/{id}`; run points
   through `RunManager` so each has a `run_id`.
+
+### Work 309: parameter sweeps, Completed
+
+- Done: `workbench/sweeps.py` (`SweepManager`, `SweepValidationError`,
+  `MAX_SWEEP_POINTS = 400`; every grid cell is a real run through
+  `RunManager.submit`; only the definition is persisted under
+  `data_dir/sweeps/`, status and points are derived live from run records),
+  `POST /api/sweeps` (202), `GET /api/sweeps`, `GET /api/sweeps/{id}`,
+  `tests/test_workbench_sweeps.py` (6 tests).
+- Who: Codex wrote the module, routes and tests from
+  `artifacts/codex309_task.md` (log `.loop/codex/20261129-021913.log`).
+  Claude reviewed and sent the tests back once (missing spec cases, one case
+  testing the wrong error); Codex fixed them from `artifacts/codex309_fix.md`
+  (log `.loop/codex/20261129-022334.log`). Claude ran the tests.
+- Gates: 1 PASS, 2 PASS (`Ran 1252 tests`, `OK (skipped=11)`), 3 FAIL as
+  expected (`failures=2`, down from 5; `test_sweeps` passes; left:
+  `test_optimizer`, `test_assistant`). Gates 4 and 5 not reached.
+- Decisions: sweep `status` is `completed` once every point is terminal,
+  even if points failed; failed points keep `null` `metric_value`. Grid size
+  is checked before per-value validation.
+- Problems: Codex's first tests were thin; spell out each test case in the
+  spec and review the test file, not only the module. Codex still cannot run
+  tests in its sandbox.
+- Bugs: none opened or closed. The 308 bridge-test report stays open (the
+  runner's `last-verify.txt` 02:17 still fails Gate 2 on it).
+- Next: Work 310 seeded optimizer (`POST/GET /api/optimizations`, numpy
+  only, variable bounds inside study bounds or 422, budget includes the
+  baseline, `best` no worse than `baseline`, same request → same `best`).
+  Run evaluations through `RunManager` so each has a `run_id`; reuse the
+  sweep pattern (definition persisted, live view) but the optimizer must run
+  sequentially in a background thread since each step depends on results.

@@ -206,3 +206,29 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - บั๊ก: เปิด `2026-11-29_308_bridge-test-resolves-wsl-bash.md`
 - ถัดไป: Work 309 parameter sweep แบบ 1D และ 2D ไม่เกิน 400 จุด ตรวจค่า (422)
   `POST /api/sweeps`, `GET /api/sweeps/{id}` รันแต่ละจุดผ่าน `RunManager` ให้มี `run_id`
+
+### Work 309: parameter sweep, Completed
+
+- ทำแล้ว: `workbench/sweeps.py` (`SweepManager`, `SweepValidationError`,
+  `MAX_SWEEP_POINTS = 400` ทุกช่องกริดเป็นการรันจริงผ่าน `RunManager.submit`
+  เก็บถาวรเฉพาะนิยามใต้ `data_dir/sweeps/` สถานะและจุดคำนวณสดจากบันทึกการรัน),
+  `POST /api/sweeps` (202), `GET /api/sweeps`, `GET /api/sweeps/{id}`,
+  `tests/test_workbench_sweeps.py` (6 เทสต์)
+- ผู้ทำ: Codex เขียนโมดูล route และเทสต์จาก `artifacts/codex309_task.md`
+  (log `.loop/codex/20261129-021913.log`) Claude รีวิวและส่งเทสต์กลับหนึ่งครั้ง
+  (ขาดกรณีในสเปก และมีกรณีหนึ่งทดสอบผิด error) Codex แก้ตาม
+  `artifacts/codex309_fix.md` (log `.loop/codex/20261129-022334.log`) Claude รันเทสต์
+- Gate: 1 PASS, 2 PASS (`Ran 1252 tests`, `OK (skipped=11)`), 3 FAIL ตามคาด
+  (`failures=2` ลดจาก 5; `test_sweeps` ผ่าน; เหลือ `test_optimizer`,
+  `test_assistant`) ยังไม่ถึง Gate 4 และ 5
+- การตัดสินใจ: `status` ของ sweep เป็น `completed` เมื่อทุกจุดถึงสถานะสิ้นสุด แม้มีจุด
+  ที่ล้ม จุดที่ล้มคง `metric_value` เป็น `null` ขนาดกริดตรวจก่อนการตรวจค่าแต่ละค่า
+- ปัญหา: เทสต์รอบแรกของ Codex บางเกินไป ให้ระบุทุกกรณีเทสต์ในสเปก และรีวิวไฟล์เทสต์
+  ด้วย ไม่ใช่แค่โมดูล Codex ยังรันเทสต์ใน sandbox ไม่ได้
+- บั๊ก: ไม่มีการเปิดหรือปิด รายงานเทสต์ bridge ของ 308 ยังเปิดอยู่
+  (`last-verify.txt` ของ runner เวลา 02:17 ยังล้ม Gate 2 ที่เทสต์นี้)
+- ถัดไป: Work 310 optimizer แบบกำหนด seed (`POST/GET /api/optimizations` ใช้
+  numpy เท่านั้น ขอบเขตตัวแปรต้องอยู่ในขอบเขตของการศึกษา มิฉะนั้น 422 budget รวม
+  baseline `best` ไม่แย่กว่า `baseline` คำขอเดิม → `best` เดิม) รันการประเมินผ่าน
+  `RunManager` ให้มี `run_id` ใช้รูปแบบเดียวกับ sweep (เก็บนิยาม แสดงผลสด) แต่ optimizer
+  ต้องรันตามลำดับใน background thread เพราะแต่ละขั้นขึ้นกับผลก่อนหน้า

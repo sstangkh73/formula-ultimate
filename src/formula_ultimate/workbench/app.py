@@ -13,6 +13,7 @@ from formula_ultimate.workbench import CLAIM_LEVEL, WORKBENCH_VERSION
 from formula_ultimate.workbench.catalogues import list_circuits, list_corridors
 from formula_ultimate.workbench.runs import RunManager
 from formula_ultimate.workbench.setups import SetupStore, SetupValidationError
+from formula_ultimate.workbench.sweeps import SweepManager, SweepValidationError
 from formula_ultimate.workbench.compare import CompareError, compare_runs
 from formula_ultimate.workbench.studies import (
     ParameterValidationError,
@@ -36,6 +37,7 @@ def create_app(data_dir: str | Path, static_dir: str | Path | None = None) -> Fa
 
     runs = RunManager(data_path)
     setups = SetupStore(data_path)
+    sweeps = SweepManager(data_path, runs)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -46,6 +48,7 @@ def create_app(data_dir: str | Path, static_dir: str | Path | None = None) -> Fa
     app.state.data_dir = data_path
     app.state.runs = runs
     app.state.setups = setups
+    app.state.sweeps = sweeps
 
     @app.get("/api/health")
     def health() -> dict:
@@ -128,6 +131,34 @@ def create_app(data_dir: str | Path, static_dir: str | Path | None = None) -> Fa
             return setups.get(setup_id)
         except KeyError:
             raise HTTPException(status_code=404, detail=f"unknown setup: {setup_id}") from None
+
+    @app.post("/api/sweeps", status_code=202)
+    def create_sweep(body: dict = Body(...)) -> dict:
+        study_id = body.get("study_id")
+        if not isinstance(study_id, str):
+            raise HTTPException(status_code=422, detail="study_id: must be a string")
+        try:
+            return sweeps.create(
+                study_id,
+                body.get("base_parameters"),
+                body.get("axes"),
+                0 if body.get("seed", 0) is None else body.get("seed", 0),
+            )
+        except KeyError:
+            raise HTTPException(status_code=404, detail=f"unknown study: {study_id}") from None
+        except (ParameterValidationError, SweepValidationError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @app.get("/api/sweeps")
+    def list_sweeps() -> list[dict]:
+        return sweeps.list()
+
+    @app.get("/api/sweeps/{sweep_id}")
+    def get_sweep(sweep_id: str) -> dict:
+        try:
+            return sweeps.get(sweep_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail=f"unknown sweep: {sweep_id}") from None
 
     @app.get("/api/compare")
     def compare(run_ids: str | None = None) -> dict:
