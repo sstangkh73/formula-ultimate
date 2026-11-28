@@ -41,6 +41,15 @@ Open and resolved problem reports for workbench work. Format:
   skips the `corridor_lap` executor and continues with later plan items.
   When the test no longer names `corridor_lap`, the next iteration does
   Work 306: register the `corridor_lap` executor (notes in the Work 305 log).
+- **Owner decision, 2026-11-29: the loop makes the edit.** The project owner
+  answered "Let the loop fix it". As Work 306, following the bug rule, the
+  loop may change `tests/test_workbench_runs.py::test_unmapped_study_fails_with_message`
+  so that it injects its own unmapped placeholder executor instead of relying
+  on the real `corridor_lap` study, then register the `corridor_lap`
+  executor in the same work item. This permission covers only that one test
+  in that one file, which the loop itself added in Work 304 (`3c471a7`). Every
+  other existing test stays protected. Record the permission in the Work 306
+  plan, result and commit body, and resolve the 306 problem report.
 
 ## Log
 
