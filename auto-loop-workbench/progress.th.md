@@ -22,7 +22,7 @@
 problem report ที่เปิดอยู่และแก้แล้วของงาน workbench รูปแบบ:
 `- [Open|Resolved] docs/problem_reports/<file>.md: หนึ่งบรรทัด (เกิดใน <hash>/Work NNN, แก้ใน Work MMM)`
 
-- ยังไม่มี
+- [Resolved] docs/problem_reports/2026-11-28_301_workbench-loop-ignores-agent-login-failure.md: runner วนรอบและรัน verify ต่อทั้งที่ `claude -p` login ไม่ได้ (เกิดใน a468cfd/Work 300, แก้ใน Work 301)
 
 ## Log
 
@@ -32,3 +32,12 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - ผู้ทำ: Claude (session แบบโต้ตอบกับเจ้าของโปรเจกต์)
 - ถัดไป: Work 301 โครง package (`create_app`, `/api/health`, CLI, กลุ่ม dependency เสริม,
   เทสต์ที่ข้ามเมื่อไม่มี FastAPI)
+
+### Work 301: หยุดลูปเมื่อ agent ทำงานไม่ได้ (แก้บั๊ก), Completed
+
+- ทำแล้ว: `tools/agent-health.ps1` (`Get-AgentFailureReason`), probe agent ใน preflight, ตรวจความล้มเหลวทุกรอบ,
+  exit code 5, regression test `tests/test_workbench_loop_agent_health.py`
+- ผู้ทำ: Claude (session แบบโต้ตอบกับเจ้าของโปรเจกต์) หลังจากรอบที่ 1 ถึง 9 ของการรันลูปครั้งแรก fail เพราะ OAuth session หมดอายุ
+- เลข work: งานแก้นี้ใช้เลข 301 ไปแล้ว item ในแผนที่ติดเลข 301 (โครง package) จะใช้เลขว่างถัดไปคือ 302
+  และ item ถัดๆ ไปในแผนใช้เลขว่างถัดไปตามลำดับ
+- ถัดไป: Work 302 โครง package (`create_app`, `/api/health`, CLI, กลุ่ม dependency เสริม, เทสต์ที่ข้ามเมื่อไม่มี FastAPI)

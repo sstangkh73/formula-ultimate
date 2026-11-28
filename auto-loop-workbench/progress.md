@@ -29,7 +29,7 @@ the same commit.
 Open and resolved problem reports for workbench work. Format:
 `- [Open|Resolved] docs/problem_reports/<file>.md: one line (introduced in <hash>/Work NNN, fixed in Work MMM)`
 
-- none yet
+- [Resolved] docs/problem_reports/2026-11-28_301_workbench-loop-ignores-agent-login-failure.md: the runner kept iterating and ran verify while `claude -p` could not log in (introduced in a468cfd/Work 300, fixed in Work 301)
 
 ## Log
 
@@ -40,3 +40,16 @@ Open and resolved problem reports for workbench work. Format:
 - Who: Claude (interactive session with the project owner).
 - Next: Work 301, package skeleton (`create_app`, `/api/health`, CLI,
   optional dependency group, skip-without-FastAPI tests).
+
+### Work 301: stop the loop when the agent cannot run (bug fix), Completed
+
+- Done: `tools/agent-health.ps1` (`Get-AgentFailureReason`), agent probe in
+  preflight, per-iteration failure check, exit code 5, regression test
+  `tests/test_workbench_loop_agent_health.py`.
+- Who: Claude (interactive session with the project owner), after iterations
+  1 to 9 of the first loop run failed with an expired OAuth session.
+- Numbering: 301 is used by this fix. The plan item labelled 301 (package
+  skeleton) takes the next free number, 302, and every later plan item uses
+  the next free number in order.
+- Next: Work 302 package skeleton (`create_app`, `/api/health`, CLI, optional
+  dependency group, tests that skip without FastAPI).

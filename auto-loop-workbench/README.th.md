@@ -47,6 +47,9 @@ pwsh -File auto-loop-workbench/run-loop.ps1 -MaxIterations 20 -MaxHours 8
 runner ต้องเริ่มบน branch `loop/workbench-ui`
 
 - **หยุด:** สร้างไฟล์ `auto-loop-workbench/STOP` หรือกด Ctrl+C
+- **agent ทำงานไม่ได้ (exit code 5, Work 301):** runner ส่ง probe ไปที่ `claude -p` ก่อน verify รอบแรก และตรวจทุกรอบ
+  ที่ไม่มีการเปลี่ยนแปลง ถ้าเจอ login error, usage หรือ rate limit, หรือ agent exit ไม่เป็นศูนย์ ลูปจะหยุดและเขียนบรรทัด
+  `STOPPED:` ลง `.loop/history.txt` ให้แก้สาเหตุ (ถ้า login error ให้รัน `claude` แล้ว `/login`) แล้วเริ่มลูปใหม่
 - **ติดตาม:** `auto-loop-workbench/progress.md`, `git log`, `auto-loop-workbench/.loop/iter-*.log`,
   `auto-loop-workbench/.loop/history.txt`
 - **บั๊ก:** `docs/problem_reports/` และหัวข้อ Bugs ใน `progress.md`

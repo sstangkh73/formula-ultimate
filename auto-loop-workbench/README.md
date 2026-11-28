@@ -48,6 +48,11 @@ pwsh -File auto-loop-workbench/run-loop.ps1 -MaxIterations 20 -MaxHours 8
 The runner must start on branch `loop/workbench-ui`.
 
 - **Stop:** create `auto-loop-workbench/STOP`, or press Ctrl+C.
+- **Agent cannot run (exit code 5, Work 301):** the runner probes `claude -p`
+  before the first verify and checks every iteration that made no change. A
+  login error, a usage or rate limit, or a non-zero agent exit stops the loop
+  with a `STOPPED:` line in `.loop/history.txt`. Fix the cause (for a login
+  error run `claude`, then `/login`) and start the loop again.
 - **Watch:** `auto-loop-workbench/progress.md`, `git log`,
   `auto-loop-workbench/.loop/iter-*.log`, `auto-loop-workbench/.loop/history.txt`.
 - **Bugs:** `docs/problem_reports/` and the Bugs section of `progress.md`.

@@ -22,6 +22,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $LoopDir = $PSScriptRoot
+. (Join-Path $LoopDir 'tools/agent-health.ps1')
 $Root = Split-Path $LoopDir -Parent
 Set-Location $Root
 $Rel = 'auto-loop-workbench'
@@ -55,7 +56,7 @@ if ($current -ne $Branch) { throw "on branch '$current'; switch to '$Branch' fir
 $Protected = @(
     "$Rel/GOAL.md", "$Rel/GOAL.th.md", "$Rel/PROMPT.md", "$Rel/PROMPT.th.md",
     "$Rel/README.md", "$Rel/README.th.md", "$Rel/verify.ps1", "$Rel/run-loop.ps1",
-    "$Rel/tools/codex.sh", "$Rel/.gitignore", 'AGENTS.md', 'AGENTS.th.md'
+    "$Rel/tools/codex.sh", "$Rel/tools/agent-health.ps1", "$Rel/.gitignore", 'AGENTS.md', 'AGENTS.th.md'
 ) + @(Invoke-Git ls-files "$Rel/acceptance" auto-loop tests .github)
 $Hashes = @{}
 foreach ($f in $Protected) {
@@ -143,8 +144,18 @@ if ($PreflightOnly) {
     exit 0
 }
 
+# Work 301: prove the headless agent can log in before spending ~10 minutes on verify.
+$probe = 'Reply with the single word OK.' | claude -p --max-turns 1 2>&1 | Out-String
+$why = Get-AgentFailureReason -Output $probe -ExitCode $LASTEXITCODE
+if ($why) {
+    Add-Content (Join-Path $State 'history.txt') "STOPPED: preflight agent probe: $why  $(Get-Date -Format s)"
+    Write-Host "preflight agent probe failed: $why`n$probe" -ForegroundColor Red
+    exit 5
+}
+Write-Host 'preflight: agent probe answered'
+
 $StartHead = (Invoke-Git rev-parse HEAD | Out-String).Trim()
-if ((Invoke-Verify) -eq 0) { Write-Host 'verify already passes - nothing to do'; exit 0 }
+if ((Invoke-Verify) -eq 0){ Write-Host 'verify already passes - nothing to do'; exit 0 }
 
 $deadline = (Get-Date).AddHours($MaxHours)
 $history = Join-Path $State 'history.txt'
@@ -159,10 +170,20 @@ for ($i = 1; $i -le $MaxIterations; $i++) {
         "`n`n---`nLoop context: iteration $i of $MaxIterations, branch $Branch, HEAD $before."
     $prompt | claude -p --permission-mode acceptEdits --max-turns $MaxTurnsPerIteration `
         --allowedTools @AllowedTools --disallowedTools @DisallowedTools 2>&1 | Tee-Object -FilePath $log
+    $agentExit = $LASTEXITCODE
 
     Assert-Guards $StartHead $before
     $after = (Invoke-Git rev-parse HEAD | Out-String).Trim()
     $dirty = Invoke-Git status --porcelain
+    # Work 301: an iteration that did nothing because the agent could not run stops the loop.
+    if ($after -eq $before -and -not $dirty) {
+        $why = Get-AgentFailureReason -Output (Get-Content $log -Raw) -ExitCode $agentExit
+        if ($why) {
+            Add-Content $history "STOPPED: iteration ${i}: $why  $(Get-Date -Format s)"
+            Write-Host "agent could not work in iteration ${i}: $why" -ForegroundColor Red
+            exit 5
+        }
+    }
     $code = Invoke-Verify
     $line = "iter=$i head=$after commits=$((Invoke-Git rev-list --count "$before..$after" | Out-String).Trim()) dirty=$([bool]$dirty) verify=$code  $(Get-Date -Format s)"
     Add-Content $history $line
