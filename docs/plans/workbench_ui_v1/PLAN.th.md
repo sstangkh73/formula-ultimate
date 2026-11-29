@@ -126,6 +126,20 @@ corridor สังเคราะห์ ทุก study แสดงข้อน
 |---|---|
 | 317 | Workspace AI Tune: แผง optimizer ที่แสดงความคืบหน้าสดและ setup ที่ดีที่สุด, แผง assistant ที่อธิบายผลรันและแปลงคำแนะนำเป็นรันใหม่ |
 
+### Phase 5b: ใช้ AI ได้ทุกเจ้า และเข้าถึง tool ภายในได้ทั้งหมด (แผนเพิ่มของเจ้าของ, Work 322, 2026-11-29)
+
+คำขอของเจ้าของ: assistant ต้องใช้ API ของทุกเจ้าได้ และ AI ต้องใช้ tool ภายในได้ทั้งหมด ทำแถวเหล่านี้หลังแถว 317
+และก่อนแถว 318 เลขแถวเป็นแค่ป้าย ให้ใช้เลข work ว่างถัดไปสำหรับแต่ละแถว
+
+| Work | Item | เสร็จเมื่อ |
+|---|---|---|
+| 317a | **ชั้น provider** interface `AssistantProvider` เดียว มี provider: `fake` (offline, deterministic, ใช้ในทุกเทสต์), `anthropic` (SDK ทางการ), `openai` (SDK ทางการ ติดตั้งแล้ว: openai 2.32.0), `gemini` (REST ของ Google Generative Language ผ่าน `httpx` ไม่ต้องเพิ่ม package) และ `openai_compatible` (endpoint แบบ OpenAI ใดก็ได้ผ่าน `FU_ASSISTANT_BASE_URL`: OpenRouter, Groq, Mistral, DeepSeek, xAI, Together, Ollama, LM Studio, vLLM) ตั้งค่าจาก environment เท่านั้น: `FU_ASSISTANT_PROVIDER`, `FU_ASSISTANT_MODEL`, `FU_ASSISTANT_BASE_URL` และตัวแปร key ปกติของแต่ละเจ้า (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` หรือ `GOOGLE_API_KEY`, `FU_ASSISTANT_API_KEY` สำหรับ endpoint แบบ compatible; endpoint ในเครื่องอาจไม่ต้องใช้ key) ถ้าไม่ได้ตั้ง provider ให้เลือกตัวแรกที่มี key `GET /api/assistant/providers` แสดงทุก provider ว่าตั้งค่าแล้วหรือยัง และ model ค่าเริ่มต้น และไม่คืนค่า key เด็ดขาด คงสัญญาเดิม: `fake` ทำงานเหมือนเดิม และข้อความ 503 เมื่อไม่มี provider ยังระบุ `ANTHROPIC_API_KEY` (และชื่อ key อื่น) เพิ่ม `openai` ใน extra `workbench` ของ `pyproject.toml` โดยใช้เวอร์ชันที่ติดตั้งเป็นขั้นต่ำ | เทสต์ provider ผ่านด้วย HTTP reply ที่บันทึกไว้หรือจำลอง (ไม่ใช้เครือข่าย ไม่ใช้ key จริง); ชุด acceptance ของ API ยังผ่าน |
+| 317b | **ทะเบียน tool และ agent loop** ความสามารถภายในทุกอย่างเป็น tool ที่มี JSON schema สร้างจากฟังก์ชันเดียวกับที่ HTTP API ใช้: แสดงรายการ study, ดู schema ของ study, แสดงรายการสนามและ corridor, เริ่มรัน, ดูรัน, รอรัน, แสดงรายการรัน, ดู telemetry (ลดจุด), เทียบรัน, บันทึก แสดงรายการ และดู setup, เริ่มและอ่าน sweep, เริ่มและอ่าน optimization, อธิบายรัน มีเทสต์ที่ fail ถ้ามี route `/api/` (ยกเว้น health, ไฟล์ static และ assistant เอง) ที่ไม่มี tool `POST /api/assistant/chat` รับข้อความและรัน tool-use loop ที่มีขอบเขต (ไม่เกิน 12 tool call และเริ่มรันไม่เกิน 50 รันต่อคำขอ ตั้งให้ต่ำกว่านี้ได้) ด้วย tool calling แบบ native ของแต่ละเจ้า (Anthropic tool use, OpenAI function calling, Gemini function declarations; endpoint แบบ compatible ใช้รูปแบบ OpenAI) คืนคำตอบพร้อม tool call ทุกตัว อาร์กิวเมนต์ ผล และ error error ของ tool และรันที่ invalid ส่งกลับให้โมเดลเป็นผล ไม่กลายเป็น HTTP 500 ผลทุกชิ้นที่โมเดลเห็นมีป้าย Level-0 | บทสนทนา tool-use ของ `fake` ที่เขียนสคริปต์ไว้ และ reply tool-call จำลองของทุก provider ผ่าน; เทสต์ครอบคลุม route ผ่าน |
+| 317c | **แชท AI ใน UI** แผงแชทใน workspace AI Tune: ตัวเลือก provider และ model (เลือกได้เฉพาะ provider ที่ตั้งค่าแล้ว ตัวที่ยังไม่ตั้งค่าแสดงว่าต้องตั้งตัวแปร environment ใด), ข้อความ, tool call ทุกตัวแสดงเป็นการ์ดพับได้พร้อมอาร์กิวเมนต์และผล, รันที่ AI เริ่มลิงก์เข้า run history และปุ่ม Stop คำขอที่จะเริ่มรันเกิน 20 รันต้องถามผู้ใช้ก่อน | เทสต์ Vitest ของแผงผ่าน; สัญญา e2e เดิมยังผ่าน |
+
+กฎของ Phase 5b: API key อ่านจาก environment เท่านั้น ห้ามเขียนลงไฟล์ที่ track, log, บันทึกรัน หรือ HTTP response
+เทสต์ห้ามเรียก API จริงของผู้ให้บริการ AI เริ่มรัน Level-0 จริงผ่าน run manager เดียวกับผู้ใช้ ผลของมันจึงมีป้าย claim เดียวกัน
+
 ### Phase 6: acceptance แบบ end-to-end
 
 | Work | งาน |

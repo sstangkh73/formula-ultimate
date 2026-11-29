@@ -136,6 +136,23 @@ descriptive commit.
 |---|---|
 | 317 | AI Tune workspace: optimizer panel with live progress and best setup, assistant panel that explains a run and turns a suggestion into a new run |
 
+### Phase 5b: any AI provider, with access to every internal tool (owner amendment, Work 322, 2026-11-29)
+
+Owner request: the assistant must work with the API of any vendor, and the AI
+must be able to use every internal tool. Do these rows after row 317 and
+before row 318. Rows are labels; use the next free work number for each.
+
+| Work | Item | Done when |
+|---|---|---|
+| 317a | **Provider layer.** One `AssistantProvider` interface with these providers: `fake` (offline, deterministic, used by every test), `anthropic` (official SDK), `openai` (official SDK, already installed: openai 2.32.0), `gemini` (Google Generative Language REST through `httpx`, no new package), and `openai_compatible` (any OpenAI-format endpoint through `FU_ASSISTANT_BASE_URL`: OpenRouter, Groq, Mistral, DeepSeek, xAI, Together, Ollama, LM Studio, vLLM). Configuration from the environment only: `FU_ASSISTANT_PROVIDER`, `FU_ASSISTANT_MODEL`, `FU_ASSISTANT_BASE_URL`, and the vendor's usual key variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `GOOGLE_API_KEY`, `FU_ASSISTANT_API_KEY` for compatible endpoints; a local endpoint may need no key). With no provider set, pick the first one that has a key. `GET /api/assistant/providers` lists each provider, whether it is configured, and its default model, and never returns a key. Keep the existing contract: `fake` works as now, and the 503 message with no provider still names `ANTHROPIC_API_KEY` (and the other key names). Add `openai` to the `workbench` extra in `pyproject.toml` with the installed version as the minimum. | provider tests pass with recorded or mocked HTTP replies (no network, no real keys); the API acceptance suite stays green |
+| 317b | **Tool registry and agent loop.** Every internal capability becomes a tool with a JSON schema, generated from the same functions the HTTP API uses: list studies, get a study schema, list circuits and corridors, start a run, get a run, wait for a run, list runs, get telemetry (downsampled), compare runs, save, list and get setups, start and read sweeps, start and read optimizations, explain a run. A test fails if an `/api/` route other than health, static files and the assistant itself has no tool. `POST /api/assistant/chat` takes messages and runs a bounded tool-use loop (at most 12 tool calls and 50 started runs per request, configurable lower) with each provider's native tool calling (Anthropic tool use, OpenAI function calling, Gemini function declarations; compatible endpoints use the OpenAI format). It returns the reply plus every tool call with its arguments, result and error. Tool errors and invalid runs go back to the model as results and never become HTTP 500. Every result the model sees carries the Level-0 claim label. | scripted `fake` tool-use conversations and mocked provider tool-call replies pass for every provider; route-coverage test passes |
+| 317c | **AI chat in the UI.** AI Tune workspace chat panel: provider and model picker (only configured providers can be chosen; an unconfigured one shows which environment variable to set), messages, every tool call shown as a collapsible card with arguments and result, runs started by the AI linked into run history, and a Stop button. A request that would start more than 20 runs asks the user first. | Vitest tests for the panel pass; the existing e2e contract still passes |
+
+Rules for Phase 5b: API keys are read from the environment only and never
+written to tracked files, logs, run records or HTTP responses. Tests never call
+a real vendor API. The AI starts real Level-0 runs through the same run manager
+as a user, so its results carry the same claim badge.
+
 ### Phase 6: end-to-end acceptance
 
 | Work | Item |
