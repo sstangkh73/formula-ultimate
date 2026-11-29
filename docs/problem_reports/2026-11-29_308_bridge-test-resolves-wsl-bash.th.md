@@ -2,8 +2,11 @@
 
 ต้นฉบับภาษาอังกฤษ: `2026-11-29_308_bridge-test-resolves-wsl-bash.md`
 
-Status: Open (ต้องให้เจ้าของโครงการแก้ เพราะไฟล์เทสต์และ runner ได้รับการป้องกัน
-จากการแก้ของลูป)
+Status: Resolved (Work 321, session ของเจ้าของ, 2026-11-29)
+
+การแก้: เทสต์หา Git Bash จากที่อยู่ของ `git` (ไม่ใช้ตัวเรียก WSL ใน WindowsApps) และรัน `bash -n` กับ path สัมพัทธ์ด้วย `cwd=ROOT`; regression test ใหม่วาง WindowsApps ไว้หน้าสุดของ PATH ตรวจโดยมี `ui/node_modules` อยู่:
+`pwsh -NoProfile -File auto-loop-workbench/verify.ps1 -RegressionOnly` exit 0
+ดู `docs/work_logs/2026-11-29_321_gate2-runner-environment-fixes-result.md`
 
 หมายเลข: เปิดใน Work 308 ไม่มีงานของลูปใดแก้ได้ 308 จึงเป็นหมายเลขของงานที่เปิด
 รายงาน ไม่ใช่ของการแก้

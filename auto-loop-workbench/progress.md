@@ -32,14 +32,18 @@ Open and resolved problem reports for workbench work. Format:
 - [Resolved] docs/problem_reports/2026-11-28_301_workbench-loop-ignores-agent-login-failure.md: the runner kept iterating and ran verify while `claude -p` could not log in (introduced in a468cfd/Work 300, fixed in Work 301)
 - [Resolved, Work 306; test changed by the owner session in 3327812] docs/problem_reports/2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md: `tests/test_workbench_runs.py::test_unmapped_study_fails_with_message` asserts that the real `corridor_lap` study has no model mapping, so mapping it breaks Gate 2; the file is protected (introduced in 3c471a7/Work 304, fix needs a human, planned as Work 306)
 
-- [Open] docs/problem_reports/2026-11-29_308_bridge-test-resolves-wsl-bash.md: `tests/test_workbench_loop_failover.py::CodexBridgeTest` runs `shutil.which("bash")`, which in the runner's environment is the WSL launcher (`WindowsApps\bash.EXE`) that cannot open a Windows path, so Gate 2 fails in every runner verify (introduced in dbb2904/Work 307, needs the owner; opened in Work 308)
+- [Resolved] docs/problem_reports/2026-11-29_308_bridge-test-resolves-wsl-bash.md (fixed in Work 321, owner session): `tests/test_workbench_loop_failover.py::CodexBridgeTest` runs `shutil.which("bash")`, which in the runner's environment is the WSL launcher (`WindowsApps\bash.EXE`) that cannot open a Windows path, so Gate 2 fails in every runner verify (introduced in dbb2904/Work 307, needs the owner; opened in Work 308)
 
-- [Open] docs/problem_reports/2026-11-29_312_bilingual-test-scans-ui-node-modules.md: `tests/test_repository_contract.py::test_every_english_markdown_has_a_thai_companion` scans the gitignored `ui/node_modules` and fails 177 subtests on vendored READMEs, so the full verify cannot pass once UI dependencies are installed (conflict between 6b2d4cd and a468cfd/Work 300; needs the owner; opened in Work 312)
+- [Resolved] docs/problem_reports/2026-11-29_312_bilingual-test-scans-ui-node-modules.md (fixed in Work 321, owner session): `tests/test_repository_contract.py::test_every_english_markdown_has_a_thai_companion` scans the gitignored `ui/node_modules` and fails 177 subtests on vendored READMEs, so the full verify cannot pass once UI dependencies are installed (conflict between 6b2d4cd and a468cfd/Work 300; needs the owner; opened in Work 312)
 
 - [Resolved] docs/problem_reports/2026-11-29_320_parameterform-test-flaky-first-run.md: `ui/src/params/ParameterForm.test.tsx` fails (`param-error-mass` not found) on the first `npm --prefix ui run test` after `ui/node_modules` moves back, passes on rerun; seen in Work 315 and Work 319 (form reset effect from 2bcbdf6/Work 314; opened in Work 319, fixed in Work 320)
 
 ## Needs a human decision
 
+- **Resolved 2026-11-29 in Work 321 (owner session): reports 308 and 312.**
+  The bilingual test now excludes `node_modules`, and the bridge test uses
+  Git Bash. Stop parking `ui/node_modules`: run the full verify with it in
+  place. The two bullets below are kept as history.
 - **Gate 2 fails whenever `ui/node_modules` exists (opened Work 312).** See
   the open 312 report. Recommended: add `"node_modules"` to `excluded_parts`
   in `tests/test_repository_contract.py`. Junctions do not help (Python 3.14
@@ -634,3 +638,24 @@ Open and resolved problem reports for workbench work. Format:
   progress, `optimizer-best`; `assistant-explain`, `assistant-text`,
   provider shown, suggestion → new run). Read the e2e spec for the test ids
   first; split into optimizer (321) and assistant (322) if large.
+
+### Work 321: Gate 2 passes in the runner's own verify (owner session), Completed
+
+- Done: `tests/test_workbench_loop_failover.py` finds Git Bash next to `git`
+  and never the WindowsApps WSL launcher, and runs `bash -n` on the relative
+  path with `cwd=ROOT` (new regression test with WindowsApps first on PATH);
+  `tests/test_repository_contract.py` excludes `node_modules`. Reports 308
+  and 312 resolved. Regression gates pass with `ui/node_modules` present.
+- Who: Claude (interactive session with the project owner).
+
+### Work 322: plan amendment, Phase 5b (owner session), Completed
+
+- Owner request (2026-11-29): the assistant must work with the API of any
+  vendor, and the AI must be able to use every internal tool.
+- `docs/plans/workbench_ui_v1/PLAN.md` (+ `.th.md`) gained Phase 5b, rows
+  317a (provider layer: fake, anthropic, openai, gemini, openai_compatible),
+  317b (tool registry for every `/api/` capability, bounded tool-use loop,
+  `POST /api/assistant/chat`) and 317c (AI chat panel with tool-call cards).
+  Do them after row 317 and before row 318.
+- Next: plan row 317 (AI Tune workspace), then 317a, 317b, 317c, using the
+  next free work number (323 onward).

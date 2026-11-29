@@ -9,6 +9,7 @@ and Test-CodexCommitRequest (tools/codex-lead.ps1).
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import unittest
@@ -17,7 +18,30 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "auto-loop-workbench" / "tools"
 PWSH = shutil.which("pwsh")
-BASH = shutil.which("bash")
+
+
+def find_bash(path: str | None = None) -> str | None:
+    """Bash that can run the repository's scripts.
+
+    Work 321 (problem report 308): on Windows the first ``bash`` on PATH can be
+    the WSL launcher in WindowsApps, which cannot open Windows paths. Prefer the
+    Git for Windows bash next to ``git``; never return the WindowsApps launcher.
+    """
+    if os.name != "nt":
+        return shutil.which("bash", path=path)
+    git = shutil.which("git", path=path)
+    if git:
+        for parent in Path(git).resolve().parents:
+            for candidate in (parent / "usr" / "bin" / "bash.exe", parent / "bin" / "bash.exe"):
+                if candidate.is_file():
+                    return str(candidate)
+    found = shutil.which("bash", path=path)
+    if found and "windowsapps" not in found.lower():
+        return found
+    return None
+
+
+BASH = find_bash()
 
 
 def pwsh_json(body: str, payload: object) -> object:
@@ -150,8 +174,24 @@ class CodexBridgeTest(unittest.TestCase):
         text = (TOOLS / "codex.sh").read_text(encoding="utf-8")
         self.assertIn("exit 75", text)
         self.assertIn("codex-limit.txt", text)
-        result = subprocess.run([BASH, "-n", str(TOOLS / "codex.sh")], capture_output=True, text=True, check=False)
+        result = subprocess.run(
+            [BASH, "-n", "auto-loop-workbench/tools/codex.sh"],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipIf(os.name != "nt", "WindowsApps launcher exists only on Windows")
+    def test_windowsapps_launcher_first_on_path_is_not_used(self) -> None:
+        # Regression for problem report 308: the runner's PATH resolved the WSL launcher.
+        entries = os.environ.get("PATH", "").split(os.pathsep)
+        apps = [e for e in entries if "windowsapps" in e.lower()]
+        if not apps or not shutil.which("bash", path=os.pathsep.join(apps)):
+            self.skipTest("no WindowsApps bash launcher on this machine")
+        reordered = os.pathsep.join(apps + [e for e in entries if e not in apps])
+        self.assertIn("windowsapps", shutil.which("bash", path=reordered).lower())
+        chosen = find_bash(reordered)
+        self.assertIsNotNone(chosen)
+        self.assertNotIn("windowsapps", chosen.lower())
 
 
 @unittest.skipIf(PWSH is None, "pwsh is not installed")

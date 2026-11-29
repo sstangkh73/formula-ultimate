@@ -18,6 +18,9 @@ class RepositoryContractTests(unittest.TestCase):
             ".venv",
             "artifacts",
             "cadquery-contrib-master",
+            # Work 321: third-party package Markdown under ui/node_modules is not
+            # maintained project documentation (problem report 312).
+            "node_modules",
             "runs",
         }
         english_documents = sorted(

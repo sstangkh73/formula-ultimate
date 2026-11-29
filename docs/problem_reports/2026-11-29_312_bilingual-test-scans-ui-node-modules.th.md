@@ -2,7 +2,11 @@
 
 ต้นฉบับภาษาอังกฤษ: `2026-11-29_312_bilingual-test-scans-ui-node-modules.md`
 
-Status: Open
+Status: Resolved (Work 321, session ของเจ้าของ, 2026-11-29)
+
+การแก้: เพิ่ม `node_modules` ใน `excluded_parts` ของเทสต์ Markdown สองภาษา ตรวจโดยมี `ui/node_modules` อยู่:
+`pwsh -NoProfile -File auto-loop-workbench/verify.ps1 -RegressionOnly` exit 0
+ดู `docs/work_logs/2026-11-29_321_gate2-runner-environment-fixes-result.md`
 
 ## ปัญหา
 

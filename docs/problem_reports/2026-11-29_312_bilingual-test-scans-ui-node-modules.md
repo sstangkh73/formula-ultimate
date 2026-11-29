@@ -2,7 +2,11 @@
 
 Thai companion: `2026-11-29_312_bilingual-test-scans-ui-node-modules.th.md`
 
-Status: Open
+Status: Resolved (Work 321, owner session, 2026-11-29)
+
+Resolution: `node_modules` was added to `excluded_parts` of the bilingual Markdown test. Validated with `ui/node_modules` present:
+`pwsh -NoProfile -File auto-loop-workbench/verify.ps1 -RegressionOnly` exit 0.
+See `docs/work_logs/2026-11-29_321_gate2-runner-environment-fixes-result.md`.
 
 ## Problem
 

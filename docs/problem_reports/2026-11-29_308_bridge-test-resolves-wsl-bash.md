@@ -2,8 +2,11 @@
 
 Thai companion: `2026-11-29_308_bridge-test-resolves-wsl-bash.th.md`
 
-Status: Open (needs the project owner; the test file and the runner are
-protected from loop edits)
+Status: Resolved (Work 321, owner session, 2026-11-29)
+
+Resolution: the test finds Git Bash next to `git` (never the WindowsApps WSL launcher) and runs `bash -n` on the repository-relative path with `cwd=ROOT`; a new regression test puts WindowsApps first on PATH. Validated with `ui/node_modules` present:
+`pwsh -NoProfile -File auto-loop-workbench/verify.ps1 -RegressionOnly` exit 0.
+See `docs/work_logs/2026-11-29_321_gate2-runner-environment-fixes-result.md`.
 
 Numbering: opened in Work 308. No loop work item can fix it, so 308 is the
 number of the item that opened it, not of a fix.

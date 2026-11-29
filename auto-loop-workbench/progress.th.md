@@ -25,13 +25,16 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - [Resolved] docs/problem_reports/2026-11-28_301_workbench-loop-ignores-agent-login-failure.md: runner วนรอบและรัน verify ต่อทั้งที่ `claude -p` login ไม่ได้ (เกิดใน a468cfd/Work 300, แก้ใน Work 301)
 - [Resolved] docs/problem_reports/2026-11-28_306_runs-test-locks-corridor-lap-unmapped.md: `tests/test_workbench_runs.py::test_unmapped_study_fails_with_message` ยืนยันว่าการศึกษา `corridor_lap` จริงไม่มีโมเดล การเชื่อมโมเดลจึงทำให้ Gate 2 ล้ม และไฟล์ถูกป้องกัน (เกิดใน 3c471a7/Work 304, เซสชันของเจ้าของแก้เทสต์ใน 3327812, ปิดใน Work 306)
 
-- [Open] docs/problem_reports/2026-11-29_308_bridge-test-resolves-wsl-bash.md: `tests/test_workbench_loop_failover.py::CodexBridgeTest` รัน `shutil.which("bash")` ซึ่งใน environment ของ runner คือตัวเรียก WSL (`WindowsApps\bash.EXE`) ที่เปิด path แบบ Windows ไม่ได้ Gate 2 จึงล้มทุกครั้งที่ runner รัน verify (เกิดใน dbb2904/Work 307, ต้องให้เจ้าของแก้, เปิดใน Work 308)
-- [Open] docs/problem_reports/2026-11-29_312_bilingual-test-scans-ui-node-modules.md: `tests/test_repository_contract.py::test_every_english_markdown_has_a_thai_companion` สแกน `ui/node_modules` ที่ถูก gitignore และล้ม 177 subtest จาก README ของ vendor ทำให้ verify เต็มผ่านไม่ได้เมื่อติดตั้ง dependency ของ UI (ขัดกันระหว่าง 6b2d4cd และ a468cfd/Work 300; ต้องให้เจ้าของแก้; เปิดใน Work 312)
+- [Resolved] docs/problem_reports/2026-11-29_308_bridge-test-resolves-wsl-bash.md (แก้ใน Work 321, session ของเจ้าของ): `tests/test_workbench_loop_failover.py::CodexBridgeTest` รัน `shutil.which("bash")` ซึ่งใน environment ของ runner คือตัวเรียก WSL (`WindowsApps\bash.EXE`) ที่เปิด path แบบ Windows ไม่ได้ Gate 2 จึงล้มทุกครั้งที่ runner รัน verify (เกิดใน dbb2904/Work 307, ต้องให้เจ้าของแก้, เปิดใน Work 308)
+- [Resolved] docs/problem_reports/2026-11-29_312_bilingual-test-scans-ui-node-modules.md (แก้ใน Work 321, session ของเจ้าของ): `tests/test_repository_contract.py::test_every_english_markdown_has_a_thai_companion` สแกน `ui/node_modules` ที่ถูก gitignore และล้ม 177 subtest จาก README ของ vendor ทำให้ verify เต็มผ่านไม่ได้เมื่อติดตั้ง dependency ของ UI (ขัดกันระหว่าง 6b2d4cd และ a468cfd/Work 300; ต้องให้เจ้าของแก้; เปิดใน Work 312)
 
 - [Resolved] docs/problem_reports/2026-11-29_320_parameterform-test-flaky-first-run.md: `ui/src/params/ParameterForm.test.tsx` ล้มเหลว (หา `param-error-mass` ไม่เจอ) ในการรัน `npm --prefix ui run test` ครั้งแรกหลังย้าย `ui/node_modules` กลับ และผ่านเมื่อรันซ้ำ พบใน Work 315 และ Work 319 (effect รีเซ็ตฟอร์มจาก 2bcbdf6/Work 314; เปิดใน Work 319 แก้ใน Work 320)
 
 ## ต้องให้มนุษย์ตัดสินใจ
 
+- **แก้แล้ว 2026-11-29 ใน Work 321 (session ของเจ้าของ): รายงาน 308 และ 312**
+  เทสต์สองภาษายกเว้น `node_modules` แล้ว และเทสต์ bridge ใช้ Git Bash เลิกย้าย `ui/node_modules` ออก
+  ให้รัน verify เต็มโดยมีโฟลเดอร์นี้อยู่ สองข้อด้านล่างเก็บไว้เป็นประวัติ
 - **Gate 2 ล้มเมื่อมี `ui/node_modules` (เปิดใน Work 312)** ดูรายงาน 312
   ข้อแนะนำ: เพิ่ม `"node_modules"` ใน `excluded_parts` ของ
   `tests/test_repository_contract.py` junction ไม่ช่วย (Python 3.14 `rglob`
@@ -554,3 +557,18 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   ความคืบหน้าสด, `optimizer-best`; `assistant-explain`, `assistant-text`,
   แสดง provider, ข้อเสนอ → run ใหม่) อ่าน e2e spec เพื่อดู test id ก่อน ถ้างานใหญ่
   ให้แยกเป็น optimizer (321) และ assistant (322)
+
+### Work 321: Gate 2 ผ่านใน verify ที่ runner รันเอง (session ของเจ้าของ), Completed
+
+- ทำแล้ว: `tests/test_workbench_loop_failover.py` หา Git Bash จากที่อยู่ของ `git` และไม่ใช้ตัวเรียก WSL ใน WindowsApps
+  และรัน `bash -n` กับ path สัมพัทธ์ด้วย `cwd=ROOT` (regression test ใหม่ที่วาง WindowsApps ไว้หน้าสุดของ PATH);
+  `tests/test_repository_contract.py` ยกเว้น `node_modules` ปิดรายงาน 308 และ 312 แล้ว regression gate ผ่านโดยมี `ui/node_modules` อยู่
+- ผู้ทำ: Claude (session แบบโต้ตอบกับเจ้าของโปรเจกต์)
+
+### Work 322: แผนเพิ่ม Phase 5b (session ของเจ้าของ), Completed
+
+- คำขอของเจ้าของ (2026-11-29): assistant ต้องใช้ API ของทุกเจ้าได้ และ AI ต้องใช้ tool ภายในได้ทั้งหมด
+- `docs/plans/workbench_ui_v1/PLAN.md` (+ `.th.md`) เพิ่ม Phase 5b แถว 317a (ชั้น provider: fake, anthropic, openai,
+  gemini, openai_compatible), 317b (ทะเบียน tool ของทุกความสามารถใน `/api/`, tool-use loop ที่มีขอบเขต,
+  `POST /api/assistant/chat`) และ 317c (แผงแชท AI พร้อมการ์ด tool call) ทำหลังแถว 317 และก่อนแถว 318
+- ถัดไป: แผนแถว 317 (workspace AI Tune) แล้ว 317a, 317b, 317c ใช้เลข work ว่างถัดไป (323 เป็นต้นไป)
