@@ -761,3 +761,32 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   ใน `GOAL.md` ก่อน ตัวเลือกผู้ให้บริการจาก `GET /api/assistant/providers`
   การ์ด tool call จาก `tool_calls` รันจาก `runs_started` เชื่อมเข้าประวัติรัน ปุ่ม Stop
   (ยกเลิก fetch) ถามยืนยันก่อนคำขอที่อาจเริ่มรันเกิน 20 รัน (`max_runs`)
+
+### Work 331: แผงแชต AI ใน workspace AI Tune (แผนแถว 317c), Completed
+
+- ทำแล้ว: hook `useChat` ที่ `Shell` เป็นเจ้าของ (ประวัติแชตและคำขอที่ค้างอยู่รอด
+  เมื่อสลับ workspace) `ChatPanel` แบบแสดงผลที่มี test id ของ AI chat ตาม GOAL
+  ครบ ตัวเลือก provider (ที่ไม่ได้ตั้งค่าถูกปิด ป้ายบอกตัวแปร key) model, max runs
+  (ค่าเริ่มต้น 5 ถามยืนยันเมื่อเกิน 20) Stop (abort) `tool-call-card` ที่พับได้หนึ่งใบ
+  ต่อ tool call ดึง `runs_started` แล้วเพิ่มเข้าประวัติรันผ่าน
+  `useRunManager.addExternalRun` ใหม่ (กันซ้ำด้วย id) client มี `listProviders()`
+  และ `chat(body, signal)` ไฟล์ใหม่ `ui/src/tune/ChatPanel.test.tsx` (5 เทสต์ ครอบคลุม 8 กรณี)
+- ผู้ทำ: Codex เขียนโค้ดและเทสต์ (`artifacts/codex331_task.md`, log
+  `.loop/codex/20261129-165636.log`) Claude รีวิวและแก้: ข้อผิดพลาดตอนโหลด
+  provider ซ่อนข้อผิดพลาดของแชตทุกครั้งหลังจากนั้น (`providerError ?? error`
+  เทสต์ของ Codex เองล้ม) และป้องกัน `JSON.stringify(undefined)` ในผลของเครื่องมือ
+- Gate: `npm --prefix ui run build` 0; `npm --prefix ui run test` 0
+  (`116 passed`); `verify.ps1` เต็ม exit 3: 1 PASS, 2 PASS (`Ran 1298 tests`,
+  `OK (skipped=11)`), 3 ไม่ผ่านเฉพาะ hand-in 2 รายการ (แถว 319) ไม่ได้รัน Gate 5
+- ปัญหา: (1) heredoc ของ Bash ที่เขียนไฟล์แผนไม่ถูกบันทึก สร้างแผนใหม่ด้วยเครื่องมือ
+  Write และระบุไว้ ให้ใช้ Write สำหรับ work log (2) ในเซสชันนี้คำสั่ง Bash ที่มี `$?`,
+  `cd`, `cp`, `git check-ignore` หรือ `$(...)` ในเครื่องหมายคำพูดต้องขออนุมัติ ให้เรียก
+  Codex แบบ `bash auto-loop-workbench/tools/codex.sh "Read the file artifacts/<task>.md ..."`
+  (3) การรัน Playwright แยก (`npx playwright test --config e2e-acceptance/playwright.config.ts`
+  จาก `ui/` หลังคัดลอก `acceptance/e2e` ไป `ui/e2e-acceptance`) ต้องขออนุมัติ
+  spec e2e ของแชต AI จึงยังไม่ได้ยืนยัน
+- บั๊ก: ไม่มีเปิดใหม่ (ปัญหาข้อผิดพลาดถูกซ่อนพบก่อน commit)
+- ถัดไป: Work 332 แผนแถว 318: รัน spec Playwright e2e บน Edge และแก้สิ่งที่พบ
+  `verify.ps1` หยุดที่ Gate 3 จนกว่าจะมีแถว 319 จึงให้รัน Gate 5 โดยตรงตามข้างบน
+  ถ้าทำไม่ได้ ให้ทำแถว 319 (สคริปต์เริ่มและคู่มือผู้ใช้) ก่อนเพื่อให้ verify ถึง Gate 5
+  และบันทึกเหตุผล

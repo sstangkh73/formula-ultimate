@@ -139,5 +139,13 @@ export function useRunManager(client: RunClient, options: { pollIntervalMs?: num
     setBusy(false);
   }, [activeRunId, log]);
 
-  return { runs, activeRunId, statusText, error, busy, start, stop };
+  const addExternalRun = useCallback((record: RunRecord) => {
+    setRuns((current) => {
+      const existing = current.find((entry) => entry.run_id === record.run_id);
+      if (existing) return current.map((entry) => entry.run_id === record.run_id ? { ...entry, status: record.status, record, error: record.error } : entry);
+      return [...current, { run_id: record.run_id, study_id: record.study_id, status: record.status, seed: record.seed ?? 0, parameters: record.parameters ?? {}, error: record.error, record, watched: false }];
+    });
+  }, []);
+
+  return { runs, activeRunId, statusText, error, busy, start, stop, addExternalRun };
 }

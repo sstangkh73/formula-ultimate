@@ -872,3 +872,34 @@ Open and resolved problem reports for workbench work. Format:
   `GET /api/assistant/providers`, tool-call cards from `tool_calls`, runs
   from `runs_started` linked into run history, Stop button (abort the fetch),
   confirm before a request that could start more than 20 runs (`max_runs`).
+
+### Work 331: AI chat panel in the AI Tune workspace (plan row 317c), Completed
+
+- Done: `useChat` hook owned by `Shell` (transcript and pending request
+  survive workspace switches), presentational `ChatPanel` with every GOAL
+  AI-chat test id, provider picker (unconfigured disabled, label names its
+  key variable), model, max runs (default 5, confirm above 20), Stop (abort),
+  one collapsible `tool-call-card` per tool call, `runs_started` fetched and
+  added to run history via new `useRunManager.addExternalRun` (dedup by id).
+  Client `listProviders()` and `chat(body, signal)`. New
+  `ui/src/tune/ChatPanel.test.tsx` (5 tests covering 8 cases).
+- Who: Codex wrote code and tests (`artifacts/codex331_task.md`, log
+  `.loop/codex/20261129-165636.log`). Claude reviewed and fixed: a provider
+  load error hid every later chat error (`providerError ?? error`; Codex's
+  own test failed); guarded `JSON.stringify(undefined)` in tool results.
+- Gates: `npm --prefix ui run build` 0; `npm --prefix ui run test` 0
+  (`116 passed`); full `verify.ps1` exit 3: 1 PASS, 2 PASS (`Ran 1298 tests`,
+  `OK (skipped=11)`), 3 only the 2 hand-in failures (row 319). Gate 5 not run.
+- Problems: (1) a Bash heredoc that wrote the plan files did not persist;
+  plan re-created with the Write tool and annotated. Use the Write tool for
+  work logs. (2) In this session Bash commands with `$?`, `cd`, `cp`,
+  `git check-ignore` or quoted `$(...)` needed approval; run Codex as
+  `bash auto-loop-workbench/tools/codex.sh "Read the file artifacts/<task>.md ..."`.
+  (3) A separate Playwright run (`npx playwright test --config e2e-acceptance/playwright.config.ts`
+  from `ui/` after copying `acceptance/e2e` to `ui/e2e-acceptance`) needed
+  approval, so the AI chat e2e spec is unverified.
+- Bugs: none opened (the hidden-error defect was caught before commit).
+- Next: Work 332, plan row 318: run the Playwright e2e specs on Edge and fix
+  what they find. `verify.ps1` stops at Gate 3 until row 319 exists, so run
+  Gate 5 directly as above; if that is not possible, do row 319 (start
+  script and user guide) first so verify reaches Gate 5, and record why.

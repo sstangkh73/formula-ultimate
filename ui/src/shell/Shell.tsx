@@ -27,6 +27,8 @@ import { SweepPanel } from '../sweep/SweepPanel';
 import { SweepResult as SweepResultPanel } from '../sweep/SweepResult';
 import { OptimizerPanel } from '../tune/OptimizerPanel';
 import { AssistantPanel } from '../tune/AssistantPanel';
+import { ChatPanel } from '../tune/ChatPanel';
+import { useChat } from '../tune/useChat';
 import type { WorkspaceId } from './workspaces';
 import './shell.css';
 
@@ -47,7 +49,7 @@ interface ShellProps {
   setupClient?: { createSetup?: (body: { name: string; study_id: string; parameters: Record<string, number> }) => Promise<Setup>; listSetups?: () => Promise<Setup[]> };
   compareClient?: { compareRuns?: (ids: string[]) => Promise<import('../api/types').CompareResult>; getTelemetry?: (id: string) => Promise<Telemetry> };
   sweepClient?: { createSweep?: (body: SweepRequest) => Promise<SweepResult>; getSweep?: (id: string) => Promise<SweepResult> };
-  tuneClient?: { createOptimization?: (body: OptimizationRequest) => Promise<OptimizationResult>; getOptimization?: (id: string) => Promise<OptimizationResult>; explainRun?: (runId: string) => Promise<AssistantResponse> };
+  tuneClient?: { createOptimization?: (body: OptimizationRequest) => Promise<OptimizationResult>; getOptimization?: (id: string) => Promise<OptimizationResult>; explainRun?: (runId: string) => Promise<AssistantResponse>; listProviders?: () => Promise<import('../api/types').ProviderInfo[]>; chat?: (body: import('../api/types').ChatRequest, signal?: AbortSignal) => Promise<import('../api/types').ChatResponse> };
   pollIntervalMs?: number;
   createRenderer3D?: RendererFactory;
 }
@@ -96,7 +98,12 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
     (message: string) => setLogs((lines) => [...lines, `${new Date().toLocaleTimeString()} ${message}`]),
     [],
   );
-  const { runs, activeRunId, statusText, error: runError, busy, start, stop } = useRunManager(runClient, { log, pollIntervalMs });
+  const { runs, activeRunId, statusText, error: runError, busy, start, stop, addExternalRun } = useRunManager(runClient, { log, pollIntervalMs });
+  const onRunsStarted = useCallback((records: RunRecord[]) => records.forEach(addExternalRun), [addExternalRun]);
+  const chatGetRun = useMemo(() => runClient.getRun ? (id: string) => runClient.getRun!(id) : undefined, [runClient]);
+  const chatListProviders = useMemo(() => tuneClient?.listProviders, [tuneClient]);
+  const chatRequest = useMemo(() => tuneClient?.chat, [tuneClient]);
+  const chat = useChat({ listProviders: chatListProviders, chat: chatRequest, getRun: chatGetRun, onRunsStarted, log });
   const resultRun = useMemo(() => [...runs].reverse().find((entry) => isTerminal(entry.status) && entry.record), [runs]);
   const runClientRef = useRef(runClient);
   runClientRef.current = runClient;
@@ -545,7 +552,7 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
           onRun={onRun}
           onStop={onStop}
           runError={runError}
-          extra={workspace === 'simulate' ? <SweepPanel study={study} baseValues={validation.values} baseValid={Object.keys(validation.errors).length === 0} dimensions={sweepDimensions} onDimensionsChange={setSweepDimensions} busy={sweepLoading} onStart={onStartSweep} /> : workspace === 'ai-tune' ? <><OptimizerPanel study={study} baseValues={validation.values} baseValid={Object.keys(validation.errors).length === 0} result={optimizer} error={optimizerError} busy={optimizerLoading} onStart={onStartOptimizer} onApplyBest={(parameters) => { const next = Object.fromEntries(Object.entries(draft).map(([name, value]) => [name, parameters[name] === undefined ? value : String(parameters[name])])); setDraft(next); setApplied(next); setTouched(new Set()); log('Optimizer best applied'); }} /><AssistantPanel study={study} resultRun={resultRun?.record} response={assistant} explainedRunId={assistantRunId} error={assistantError} busy={assistantLoading} onExplain={onExplain} onApply={applyAssistantSuggestion} /></> : undefined}
+          extra={workspace === 'simulate' ? <SweepPanel study={study} baseValues={validation.values} baseValid={Object.keys(validation.errors).length === 0} dimensions={sweepDimensions} onDimensionsChange={setSweepDimensions} busy={sweepLoading} onStart={onStartSweep} /> : workspace === 'ai-tune' ? <><OptimizerPanel study={study} baseValues={validation.values} baseValid={Object.keys(validation.errors).length === 0} result={optimizer} error={optimizerError} busy={optimizerLoading} onStart={onStartOptimizer} onApplyBest={(parameters) => { const next = Object.fromEntries(Object.entries(draft).map(([name, value]) => [name, parameters[name] === undefined ? value : String(parameters[name])])); setDraft(next); setApplied(next); setTouched(new Set()); log('Optimizer best applied'); }} /><AssistantPanel study={study} resultRun={resultRun?.record} response={assistant} explainedRunId={assistantRunId} error={assistantError} busy={assistantLoading} onExplain={onExplain} onApply={applyAssistantSuggestion} /><ChatPanel chat={chat} /></> : undefined}
         />
       </div>
       <StatusBar studyId={selectedStudyId} claim={study?.claim_level ?? 'Level-0'} statusText={statusText} activeRunId={activeRunId} runs={runs} />

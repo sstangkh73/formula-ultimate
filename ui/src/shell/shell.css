@@ -812,6 +812,18 @@ button {
 .fu-assistant-reply p { white-space: pre-wrap; }
 .fu-assistant-reply article { border-top: 1px solid var(--fu-border); margin-top: 8px; padding-top: 8px; }
 .fu-assistant-reply article button { display: block; margin-top: 6px; }
+.fu-chat-panel { min-width: 0; overflow-wrap: anywhere; border-top: 1px solid var(--fu-border); margin-top: 12px; padding-top: 10px; font-size: 11px; }
+.fu-chat-panel h2 { margin: 0 0 8px; font-size: 12px; }
+.fu-chat-panel label { display: block; margin-top: 7px; color: var(--fu-text-muted); }
+.fu-chat-panel select, .fu-chat-panel input, .fu-chat-panel textarea { box-sizing: border-box; width: 100%; min-width: 0; margin-top: 4px; padding: 6px; border: 1px solid var(--fu-border); background: var(--fu-panel-alt); color: var(--fu-text); }
+.fu-chat-panel textarea { min-height: 64px; resize: vertical; }
+.fu-chat-panel button { margin: 8px 6px 0 0; padding: 5px 8px; border: 1px solid var(--fu-border); background: var(--fu-panel-alt); color: var(--fu-text); cursor: pointer; }
+.fu-chat-panel button:disabled { opacity: .5; cursor: default; }
+.fu-chat-transcript { max-height: 320px; min-width: 0; overflow: auto; margin: 10px 0; }
+.fu-chat-transcript article, .fu-chat-transcript p { min-width: 0; overflow-wrap: anywhere; border-top: 1px solid var(--fu-border); margin: 0; padding: 8px 0; }
+.fu-chat-transcript pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; font: 10px var(--fu-mono); }
+.fu-chat-transcript details { margin-top: 6px; }
+.fu-chat-transcript [role='alert'] { color: var(--fu-error); }
 .fu-sweep-best circle { stroke: var(--fu-warning); stroke-width: 3; }
 .fu-sweep-legend { color: var(--fu-text-muted); font-family: var(--fu-mono); font-size: 11px; }
 .sweep-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 11px; }

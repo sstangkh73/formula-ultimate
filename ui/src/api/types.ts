@@ -55,6 +55,11 @@ export interface OptimizationRequest { study_id: string; base_parameters: Record
 export interface OptimizationResult { optimization_id?: string; status: string; metric: string; metric_unit?: string; direction: Direction; claim_level?: string; budget?: number; error?: string | null; baseline: { index?: number; run_id?: string; parameters: Record<string, number>; metric_value: number | null } | null; best: { index?: number; parameters: Record<string, number>; metric_value: number | null; run_id: string } | null; evaluations: { index?: number; phase?: string; parameters: Record<string, number>; metric_value: number | null; run_id: string; status?: string; error?: string }[]; [key: string]: unknown }
 export interface AssistantSuggestion { parameter: string; value: number; rationale: string }
 export interface AssistantResponse { provider: string; model?: string | null; text: string; suggestions: AssistantSuggestion[]; evidence_note?: string }
+export interface ProviderInfo { provider: string; configured: boolean; default_model: string; key_env: string[] }
+export interface ChatMessage { role: 'user' | 'assistant'; content: string }
+export interface ChatToolCall { name: string; arguments: Record<string, unknown>; result?: unknown; error?: string }
+export interface ChatRequest { messages: ChatMessage[]; provider?: string; model?: string; max_tool_calls?: number; max_runs?: number }
+export interface ChatResponse { provider: string; model: string | null; reply: string; claim_level: string; tool_calls: ChatToolCall[]; runs_started: string[]; limits: { max_tool_calls: number; max_runs: number } }
 
 export const TERMINAL_STATUSES: RunStatus[] = ['completed', 'failed', 'invalid'];
 export function isTerminal(status: string): status is RunStatus { return TERMINAL_STATUSES.includes(status as RunStatus); }
