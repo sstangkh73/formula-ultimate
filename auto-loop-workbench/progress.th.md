@@ -31,7 +31,7 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - [Resolved] docs/problem_reports/2026-11-29_320_parameterform-test-flaky-first-run.md: `ui/src/params/ParameterForm.test.tsx` ล้มเหลว (หา `param-error-mass` ไม่เจอ) ในการรัน `npm --prefix ui run test` ครั้งแรกหลังย้าย `ui/node_modules` กลับ และผ่านเมื่อรันซ้ำ พบใน Work 315 และ Work 319 (effect รีเซ็ตฟอร์มจาก 2bcbdf6/Work 314; เปิดใน Work 319 แก้ใน Work 320)
 
 - [Resolved] docs/problem_reports/2026-11-29_323_work-area-grid-hides-viewport.md: `.fu-work-area` มี 3 แทร็กคอลัมน์สำหรับลูก 5 ตัว (มี splitter สองตัว) คอลัมน์กลางจึงถูกห่อไปอยู่ในคอลัมน์กว้าง 280 px และ viewport สูง 0 px; Gate 5 `CAD-style shell is complete` ล้มเหลว (เกิดใน d385b34/Work 313, แก้ใน Work 323)
-- [พบแล้ว ยังไม่ได้เขียนรายงาน] คำขอแรกพร้อมกันไปที่ `/api/circuits` + `/api/corridors` ทำให้เกิด import `_DeadlockError` / `KeyError: 'formula_ultimate.physics'` ในการ import แบบ lazy ของ `src/formula_ultimate/workbench/catalogues.py` → HTTP 500 (เห็นใน log เซิร์ฟเวอร์ Gate 5 ของ Work 323; แก้เป็น Work 324)
+- [Resolved] docs/problem_reports/2026-11-29_324_catalogue-lazy-import-deadlock.md: คำขอแรกพร้อมกันไปที่ `/api/circuits` + `/api/corridors` ทำให้เกิด import `_DeadlockError` / `KeyError: 'formula_ultimate.physics'` ในการ import แบบ lazy ของ `src/formula_ultimate/workbench/catalogues.py` → HTTP 500 (เกิดใน 2f6e852/Work 305 แก้ใน Work 324)
 
 ## ต้องให้มนุษย์ตัดสินใจ
 
@@ -610,3 +610,30 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   โมดูล หรือป้องกัน lazy import ด้วย lock) พร้อมเทสต์ถดถอยที่เรียก `list_circuits`
   และ `list_corridors` จากหลาย thread ใน interpreter ใหม่ (subprocess) จากนั้นแผนแถว
   317 (workspace AI Tune)
+
+### Work 324: deadlock ของ lazy import ในแค็ตตาล็อก (บั๊ก 324), Completed
+
+- ทำแล้ว: `src/formula_ultimate/workbench/catalogues.py` import ตัวโหลดฟิสิกส์
+  ระดับโมดูลแทนในฟังก์ชัน การ import `physics/__init__` จึงไม่ชนกับการ import
+  `physics.corridor` โดยตรงใน thread pool ของ FastAPI เทสต์ใหม่
+  `tests/test_workbench_catalogue_concurrency.py` (3 รอบในอินเทอร์พรีเตอร์ใหม่
+  รอบละ 8 เธรด ล้ม 3 จาก 3 บนโค้ดเดิม)
+- ใครทำ: Codex เขียนการแก้และเทสต์ (`artifacts/codex324_task.md`, log
+  `.loop/codex/20261129-110008.log`) Claude ทำซ้ำบั๊ก เขียนรายงานและ spec
+  รีวิว diff พิสูจน์ว่าเทสต์ล้มบนโค้ดเดิม ตรวจสอบและเขียนเอกสาร รอบนี้ `codex.sh`
+  ใช้ได้เมื่อส่ง prompt สั้นที่ชี้ไปยังไฟล์ spec (prompt ยาวแบบ `$(cat ...)`
+  ถูกชั้นสิทธิ์ปฏิเสธ)
+- Gate: 1 PASS, 2 PASS (`Ran 1274 tests`, `OK (skipped=11)` หลังย้าย
+  `ui/test-results` เก่าออก) 3 PASS (`Ran 14 tests`) 4 PASS
+  (`Tests 97 passed (97)`) 5 เทสต์ 1-4 PASS เทสต์ 5 FAIL (ไม่มี `optimizer-start`
+  แผนแถว 317) ไม่มี deadlock ใน log เซิร์ฟเวอร์ของ Gate 5 หลังจากนั้นย้าย
+  `ui/test-results` ไปที่ `artifacts/ui-test-results-324b`
+- ปัญหา: เครื่องมือ Bash ปฏิเสธ `${PIPESTATUS[...]}`, `$?` และ `sed -i`
+  ให้ใช้คำสั่งแยกและเครื่องมือ Edit
+- บั๊ก: เปิดและปิดรายงาน 324 งานต่อไป (ยังไม่ใช่บั๊ก): `executors.py` และ
+  `studies.py` ใช้ import ระดับฟังก์ชันแบบเดียวกัน
+- ถัดไป: Work 325 แผนแถว 317: พื้นที่ทำงาน AI Tune (`optimizer-start`
+  ความคืบหน้าสด `optimizer-best`; `assistant-explain`, `assistant-text`
+  แสดง provider คำแนะนำ → run ใหม่) อ่านเทสต์ 5 ใน
+  `ui/e2e-acceptance/workbench.spec.ts` เพื่อดู test id ก่อน แยกเป็น optimizer
+  (325) และ assistant (326) ถ้างานใหญ่

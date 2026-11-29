@@ -11,6 +11,8 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from formula_ultimate.physics.circuit import load_circuit_catalog
+from formula_ultimate.physics.corridor import integrate_corridor, load_corridors
 from formula_ultimate.workbench.studies import CIRCUIT_CATALOG_PATH, REPOSITORY_ROOT
 
 CORRIDOR_CATALOG_PATH = (
@@ -21,8 +23,6 @@ MAXIMUM_STATION_SPACING_M = 2.0
 
 
 def list_circuits() -> list[dict[str, Any]]:
-    from formula_ultimate.physics.circuit import load_circuit_catalog
-
     return [
         {
             "circuit_id": c.circuit_id,
@@ -42,8 +42,6 @@ def list_circuits() -> list[dict[str, Any]]:
 
 
 def _corridor_summary(corridor) -> dict[str, Any]:
-    from formula_ultimate.physics.corridor import integrate_corridor
-
     length_m = math.fsum(s.length_m for s in corridor.segments)
     spacing_m = min(MAXIMUM_STATION_SPACING_M, length_m / (MINIMUM_CORRIDOR_POINTS - 1))
     stations = integrate_corridor(corridor, maximum_station_spacing_m=spacing_m)
@@ -67,8 +65,6 @@ def _corridor_summary(corridor) -> dict[str, Any]:
 
 
 def list_corridors() -> list[dict[str, Any]]:
-    from formula_ultimate.physics.corridor import load_corridors
-
     return [_corridor_summary(c) for c in load_corridors(CORRIDOR_CATALOG_PATH)]
 
 

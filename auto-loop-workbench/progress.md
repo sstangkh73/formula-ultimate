@@ -39,7 +39,7 @@ Open and resolved problem reports for workbench work. Format:
 - [Resolved] docs/problem_reports/2026-11-29_320_parameterform-test-flaky-first-run.md: `ui/src/params/ParameterForm.test.tsx` fails (`param-error-mass` not found) on the first `npm --prefix ui run test` after `ui/node_modules` moves back, passes on rerun; seen in Work 315 and Work 319 (form reset effect from 2bcbdf6/Work 314; opened in Work 319, fixed in Work 320)
 
 - [Resolved] docs/problem_reports/2026-11-29_323_work-area-grid-hides-viewport.md: `.fu-work-area` had 3 column tracks for 5 children (two splitters), so the centre column wrapped into a 280 px column and the viewport was 0 px high; Gate 5 `CAD-style shell is complete` failed (introduced in d385b34/Work 313, fixed in Work 323)
-- [Seen, report not yet written] concurrent first `/api/circuits` + `/api/corridors` requests raise an import `_DeadlockError` / `KeyError: 'formula_ultimate.physics'` in the lazy imports of `src/formula_ultimate/workbench/catalogues.py` → HTTP 500 (seen in the Work 323 Gate 5 server log; fix as Work 324)
+- [Resolved] docs/problem_reports/2026-11-29_324_catalogue-lazy-import-deadlock.md: concurrent first `/api/circuits` + `/api/corridors` requests raised an import `_DeadlockError` / `KeyError: 'formula_ultimate.physics'` in the lazy imports of `src/formula_ultimate/workbench/catalogues.py` → HTTP 500 (introduced in 2f6e852/Work 305, fixed in Work 324)
 
 ## Needs a human decision
 
@@ -701,3 +701,31 @@ Open and resolved problem reports for workbench work. Format:
   lock), with a regression test that calls `list_circuits` and
   `list_corridors` from several threads in a fresh interpreter
   (subprocess). Then plan row 317 (AI Tune workspace).
+
+### Work 324: catalogue lazy-import deadlock (bug 324), Completed
+
+- Done: `src/formula_ultimate/workbench/catalogues.py` imports the physics
+  loaders at module level instead of inside the functions, so the
+  `physics/__init__` import cannot race a direct `physics.corridor` import in
+  FastAPI's thread pool. New `tests/test_workbench_catalogue_concurrency.py`
+  (3 fresh-interpreter trials, 8 threads each; fails 3 of 3 on the old code).
+- Who: Codex wrote the fix and test (`artifacts/codex324_task.md`, log
+  `.loop/codex/20261129-110008.log`). Claude reproduced the bug, wrote the
+  report and spec, reviewed the diff, proved the test fails on the old code,
+  validated and wrote docs. `codex.sh` worked this iteration when given a
+  short prompt pointing at the spec file (a long inline `$(cat ...)` prompt
+  was refused by the permission layer).
+- Gates: 1 PASS, 2 PASS (`Ran 1274 tests`, `OK (skipped=11)`, after moving
+  stale `ui/test-results` aside), 3 PASS (`Ran 14 tests`), 4 PASS
+  (`Tests 97 passed (97)`), 5 tests 1-4 PASS, test 5 FAIL (`optimizer-start`
+  missing, plan row 317). No deadlock in the Gate 5 server log.
+  `ui/test-results` moved to `artifacts/ui-test-results-324b` afterwards.
+- Problems: the Bash tool refuses `${PIPESTATUS[...]}`, `$?` and `sed -i`;
+  use separate commands and the Edit tool.
+- Bugs: opened and resolved report 324. Follow-up (not a bug yet):
+  `executors.py` and `studies.py` use the same function-level imports.
+- Next: Work 325, plan row 317: AI Tune workspace (`optimizer-start`, live
+  progress, `optimizer-best`; `assistant-explain`, `assistant-text`,
+  provider shown, suggestion → new run). Read
+  `ui/e2e-acceptance/workbench.spec.ts` test 5 for the test ids first; split
+  into optimizer (325) and assistant (326) if large.
