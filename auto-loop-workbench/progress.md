@@ -841,3 +841,34 @@ Open and resolved problem reports for workbench work. Format:
   503), scripted fake tool use (study id in message → start run, wait,
   reply with run id and primary metric; else list studies). Split into
   registry (330) and chat (331) if large.
+
+### Work 330: assistant tool registry and chat loop (plan row 317b), Completed
+
+- Done: new `src/formula_ultimate/workbench/tools.py` (20 tools whose
+  handlers call the app's own route endpoints, `execute_tool` never raises,
+  per-request run budget, Level-0 label on every result), new `chat.py`
+  (`run_chat`: `max_tool_calls` 0..12, `max_runs` 0..50, validated before
+  provider selection), scripted tool-using `FakeProvider`,
+  `GET /api/assistant/tools` and `POST /api/assistant/chat`. New
+  `tests/test_workbench_chat.py` (15 tests, mocked OpenAI, compatible,
+  Anthropic and Gemini tool calling).
+- Who: Codex wrote the code and tests (`artifacts/codex330_task.md`, log
+  `.loop/codex/20261129-160841.log`; tests expanded from
+  `artifacts/codex330b_task.md`, log `.loop/codex/20261129-161601.log`).
+  Claude reviewed and fixed: `runs_started` only from run-starting tools;
+  only executed calls in the history (OpenAI needs a tool reply per call id);
+  tools stay defined after the limit (Anthropic needs them with tool history);
+  fake looks only at this turn's tool results, deterministic study match,
+  no `TypeError` on a missing metric.
+- Gates: full `verify.ps1` exit 3: 1 PASS, 2 PASS (`Ran 1298 tests`,
+  `OK (skipped=11)`), 3 `Ran 23 tests`, 2 failures, both hand-in (row 319);
+  all 7 AI-tools tests pass. Gates 4 and 5 not reached (no UI change).
+- Problems: Codex's first pass wrote only 4 of the requested tests; check
+  test counts against the spec.
+- Bugs: none opened.
+- Next: Work 331, plan row 317c: AI chat panel in the AI Tune workspace.
+  Read `auto-loop-workbench/acceptance/e2e/ai-chat.spec.ts` and the AI chat
+  test ids in `GOAL.md` first. Provider picker from
+  `GET /api/assistant/providers`, tool-call cards from `tool_calls`, runs
+  from `runs_started` linked into run history, Stop button (abort the fetch),
+  confirm before a request that could start more than 20 runs (`max_runs`).

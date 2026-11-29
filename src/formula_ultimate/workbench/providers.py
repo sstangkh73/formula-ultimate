@@ -169,7 +169,46 @@ class FakeProvider(AssistantProvider):
     model = "fake-rule-based"
 
     def complete(self, system: str, messages: list[dict], tools: list[ToolSpec], max_tokens: int = 2000) -> ProviderReply:
-        return ProviderReply("Offline rule-based assistant (not a language model).", [])
+        if not tools:
+            return ProviderReply("Tools are disabled for this request.", [])
+        from formula_ultimate.workbench.studies import list_studies
+        import re
+        last_user = max((i for i, m in enumerate(messages) if m.get("role") == "user"), default=-1)
+        user = str(messages[last_user].get("content", "")) if last_user >= 0 else ""
+        ids = [study.study_id for study in list_studies()]
+        study_id = next((item for item in ids if re.search(rf"\b{re.escape(item)}\b", user)), None)
+        # Only this turn's tool results count; earlier turns belong to earlier questions.
+        tool_messages = [m for m in messages[last_user + 1:] if m.get("role") == "tool"]
+        if not tool_messages:
+            if study_id:
+                return ProviderReply("", [ToolCall("fake-1", "start_run", {"study_id": study_id})])
+            return ProviderReply("", [ToolCall("fake-1", "list_studies", {})])
+        try:
+            parsed = json.loads(tool_messages[-1]["content"])
+        except (TypeError, ValueError):
+            parsed = {"error": tool_messages[-1]["content"]}
+        if "error" in parsed:
+            return ProviderReply(str(parsed["error"]), [])
+        data = parsed.get("result", {}).get("data", {})
+        previous = tool_messages[-1].get("name")
+        if previous == "start_run":
+            return ProviderReply("", [ToolCall("fake-2", "wait_for_run", {"run_id": data.get("run_id")})])
+        if previous == "wait_for_run":
+            if data.get("status") not in {"completed"}:
+                return ProviderReply(f"Run {data.get('run_id')} is {data.get('status')}: {data.get('error')}", [])
+            metric = data.get("primary_metric")
+            value = data.get("metrics", {}).get(metric)
+            from formula_ultimate.workbench.studies import get_study
+            try:
+                unit = get_study(data.get("study_id")).metric(metric).unit
+            except (KeyError, AttributeError):
+                unit = ""
+            suffix = f" {unit}" if unit else ""
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                return ProviderReply(f"Run {data.get('run_id')} completed but reported no value for {metric}. Level-0 reduced-order result, not physically validated.", [])
+            return ProviderReply(f"Run {data.get('run_id')} completed: {metric}={repr(float(value))}{suffix}. Level-0 reduced-order result, not physically validated.", [])
+        studies = list_studies()
+        return ProviderReply("Studies: " + ", ".join(f"{s.study_id} ({s.title})" for s in studies), [])
 
 
 def _anthropic_messages(messages: list[dict]) -> list[dict]:

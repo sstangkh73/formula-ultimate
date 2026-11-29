@@ -734,3 +734,30 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   เครื่องมือแบบมีสคริปต์ (ข้อความมี study id → เริ่ม run รอ ตอบ run id และ
   primary metric; ไม่เช่นนั้นแสดงรายการ study) แยกเป็นทะเบียน (330) และ
   chat (331) ถ้าใหญ่
+
+### Work 330: ทะเบียนเครื่องมือของผู้ช่วยและลูปแชต (แผนแถว 317b), Completed
+
+- ทำแล้ว: ไฟล์ใหม่ `src/formula_ultimate/workbench/tools.py` (เครื่องมือ 20 ตัว
+  ที่ handler เรียก endpoint ของแอปเอง `execute_tool` ไม่โยนข้อผิดพลาด งบรันต่อคำขอ
+  ป้าย Level-0 ในทุกผลลัพธ์) ไฟล์ใหม่ `chat.py` (`run_chat`: `max_tool_calls`
+  0..12, `max_runs` 0..50 ตรวจก่อนเลือกผู้ให้บริการ) `FakeProvider` ที่ใช้เครื่องมือ
+  ตามสคริปต์ `GET /api/assistant/tools` และ `POST /api/assistant/chat` ไฟล์ใหม่
+  `tests/test_workbench_chat.py` (15 เทสต์ จำลองการเรียกเครื่องมือของ OpenAI,
+  compatible, Anthropic และ Gemini)
+- ใครทำ: Codex เขียนโค้ดและเทสต์ (`artifacts/codex330_task.md`, log
+  `.loop/codex/20261129-160841.log`; ขยายเทสต์จาก
+  `artifacts/codex330b_task.md`, log `.loop/codex/20261129-161601.log`)
+  Claude รีวิวและแก้: `runs_started` มาจากเครื่องมือที่เริ่มรันเท่านั้น; ประวัติมีเฉพาะ
+  call ที่รันจริง (OpenAI ต้องมีคำตอบ tool ต่อทุก call id); ยังส่งนิยามเครื่องมือหลัง
+  ถึงขีดจำกัด (Anthropic ต้องมีเมื่อมีประวัติเครื่องมือ); fake ดูเฉพาะผลเครื่องมือของรอบนี้
+  จับ study แบบกำหนดแน่นอน ไม่เกิด `TypeError` เมื่อไม่มีค่าเมตริก
+- Gate: `verify.ps1` เต็ม exit 3: 1 PASS, 2 PASS (`Ran 1298 tests`,
+  `OK (skipped=11)`), 3 `Ran 23 tests` ไม่ผ่าน 2 รายการ ทั้งคู่เป็น hand-in (แถว 319)
+  เทสต์ AI-tools ผ่านครบ 7 รายการ ไม่ถึง Gate 4 และ 5 (ไม่เปลี่ยน UI)
+- ปัญหา: รอบแรก Codex เขียนเทสต์เพียง 4 จากที่ขอ ต้องตรวจจำนวนเทสต์เทียบกับสเปก
+- บั๊ก: ไม่มีเปิดใหม่
+- ถัดไป: Work 331 แผนแถว 317c: แผงแชต AI ใน workspace AI Tune อ่าน
+  `auto-loop-workbench/acceptance/e2e/ai-chat.spec.ts` และ test id ของ AI chat
+  ใน `GOAL.md` ก่อน ตัวเลือกผู้ให้บริการจาก `GET /api/assistant/providers`
+  การ์ด tool call จาก `tool_calls` รันจาก `runs_started` เชื่อมเข้าประวัติรัน ปุ่ม Stop
+  (ยกเลิก fetch) ถามยืนยันก่อนคำขอที่อาจเริ่มรันเกิน 20 รัน (`max_runs`)

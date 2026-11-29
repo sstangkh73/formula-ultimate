@@ -24,6 +24,9 @@ from formula_ultimate.workbench.assistant import (
     explain_run,
 )
 from formula_ultimate.workbench.providers import list_providers
+from formula_ultimate.workbench.providers import UnknownProviderError
+from formula_ultimate.workbench.chat import ChatValidationError, run_chat
+from formula_ultimate.workbench.tools import build_tools, tool_catalog
 from formula_ultimate.workbench.studies import (
     ParameterValidationError,
     get_study,
@@ -43,6 +46,8 @@ def create_app(
     data_dir: str | Path,
     static_dir: str | Path | None = None,
     assistant_client_factory=None,
+    assistant_client_factories=None,
+    assistant_http_client=None,
 ) -> FastAPI:
     """Build the workbench app. All state lives under ``data_dir``."""
     data_path = Path(data_dir)
@@ -66,6 +71,8 @@ def create_app(
     app.state.sweeps = sweeps
     app.state.optimizations = optimizations
     app.state.assistant_client_factory = assistant_client_factory
+    app.state.assistant_client_factories = assistant_client_factories
+    app.state.assistant_http_client = assistant_http_client
 
     @app.get("/api/health")
     def health() -> dict:
@@ -244,6 +251,29 @@ def create_app(
     @app.get("/api/assistant/providers")
     def assistant_providers() -> list[dict]:
         return list_providers(os.environ)
+
+    @app.get("/api/assistant/tools")
+    def assistant_tools() -> list[dict]:
+        return tool_catalog(app.state.assistant_tools)
+
+    @app.post("/api/assistant/chat")
+    def assistant_chat(body: dict = Body(...)) -> dict:
+        try:
+            return run_chat(
+                app, body.get("messages"), provider=body.get("provider"), model=body.get("model"),
+                max_tool_calls=12 if body.get("max_tool_calls") is None else body.get("max_tool_calls"),
+                max_runs=50 if body.get("max_runs") is None else body.get("max_runs"),
+                client_factories=app.state.assistant_client_factories,
+                http_client=app.state.assistant_http_client,
+            )
+        except (ChatValidationError, UnknownProviderError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except AssistantUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from None
+        except AssistantProviderError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from None
+
+    app.state.assistant_tools = build_tools(app)
 
     # Mounted last so the API routes take precedence over the static UI.
     if static_dir is not None:
