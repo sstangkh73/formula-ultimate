@@ -18,6 +18,8 @@ import { useShortcuts } from './useShortcuts';
 import { Viewport } from './Viewport';
 import { CircuitCatalogue } from '../circuit/CircuitCatalogue';
 import { TrackMap } from '../circuit/TrackMap';
+import { TrackView3D, type RendererFactory } from '../viewport3d/TrackView3D';
+import type { ViewFace } from '../viewport3d/scene';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import type { WorkspaceId } from './workspaces';
 import './shell.css';
@@ -37,15 +39,19 @@ interface ShellProps {
   runClient?: RunClient;
   catalogueClient?: { listCircuits?: () => Promise<Circuit[]>; listCorridors?: () => Promise<Corridor[]> };
   pollIntervalMs?: number;
+  createRenderer3D?: RendererFactory;
 }
 
-export function Shell({ studies, selectedStudyId, onStudyChange, error, runClient = {}, catalogueClient, pollIntervalMs }: ShellProps) {
+export function Shell({ studies, selectedStudyId, onStudyChange, error, runClient = {}, catalogueClient, pollIntervalMs, createRenderer3D }: ShellProps) {
   const [workspace, setWorkspace] = useState<WorkspaceId>('simulate');
   const [logs, setLogs] = useState<string[]>([]);
   const [browserWidth, setBrowserWidth] = useState(220);
   const [propertyWidth, setPropertyWidth] = useState(280);
   const [bottomHeight, setBottomHeight] = useState(200);
   const [transform, setTransform] = useState({ scale: 1, offsetX: 0, offsetY: 0 });
+  const [viewFace, setViewFace] = useState<ViewFace>('FRONT');
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
+  const [timeIndex, setTimeIndex] = useState(0);
   const study = studies.find((item) => item.study_id === selectedStudyId);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [applied, setApplied] = useState<Record<string, string>>({});
@@ -196,6 +202,8 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
   const corridorTelemetry = selectedCorridor && telemetry?.state === 'ready' && resultRun?.record?.study_id === 'corridor_lap'
     && telemetry.runId === resultRun.run_id && resultRun.record.status === 'completed'
     && resultRun.record.replay?.corridor_id === selectedCorridor.corridor_id ? telemetry.telemetry : undefined;
+  const timelineTime = telemetry?.state === 'ready' ? telemetry.telemetry?.time_s : undefined;
+  useEffect(() => setTimeIndex(0), [telemetry?.runId]);
 
   useShortcuts({ onRun, onStop, onFit });
 
@@ -254,11 +262,17 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
             studyTitle={study?.title ?? ''}
             transform={transform}
             onTransform={setTransform}
+            view={viewFace}
+            onViewChange={setViewFace}
             className={workspace === 'circuit' ? 'fu-viewport-circuit' : undefined}
             content={workspace === 'circuit' ? (
               <div className="fu-circuit-view">
                 <div className="fu-circuit-map-area">
-                  {selectedCorridor ? <TrackMap corridor={selectedCorridor} telemetry={corridorTelemetry} transform={transform} /> : <div className="fu-circuit-placeholder">{catalogueError ?? (catalogueLoading ? 'Loading corridors…' : 'No corridors available.')}</div>}
+                  <div className="fu-view-mode-toolbar" role="toolbar" aria-label="Circuit view mode">
+                    <button type="button" data-testid="view-mode-2d" aria-pressed={viewMode === '2d'} onClick={() => setViewMode('2d')}>2D map</button>
+                    <button type="button" data-testid="view-mode-3d" aria-pressed={viewMode === '3d'} onClick={() => setViewMode('3d')}>3D view</button>
+                  </div>
+                  {selectedCorridor ? (viewMode === '3d' ? <TrackView3D corridor={selectedCorridor} telemetry={corridorTelemetry} face={viewFace} zoom={transform.scale} panX={transform.offsetX} timeIndex={timeIndex} createRenderer={createRenderer3D} onError={(message) => log(`3D view error: ${message}`)} /> : <TrackMap corridor={selectedCorridor} telemetry={corridorTelemetry} transform={transform} timeIndex={corridorTelemetry ? timeIndex : undefined} />) : <div className="fu-circuit-placeholder">{catalogueError ?? (catalogueLoading ? 'Loading corridors…' : 'No corridors available.')}</div>}
                 </div>
                 <CircuitCatalogue circuits={circuits} corridors={corridors} selectedCorridorId={selectedCorridor?.corridor_id ?? selectedCorridorId} onSelectCorridor={setSelectedCorridorId} loading={catalogueLoading} error={catalogueError} />
               </div>
@@ -273,7 +287,7 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
             label="Bottom panel height"
           />
           <BottomPanel logs={logs} record={resultRun?.record ?? null} telemetry={telemetry} />
-          <Timeline />
+          <Timeline timeS={timelineTime} index={timeIndex} onIndexChange={setTimeIndex} />
         </div>
         <Splitter
           orientation="vertical"

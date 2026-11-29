@@ -1,8 +1,9 @@
 import type { Corridor, Telemetry } from '../api/types';
 import type { ViewTransform } from '../shell/Viewport';
 import { boundsOf, finiteRange, makeProjection, polylinePath, speedColour, speedSegments } from './geometry';
+import { carSample } from '../viewport3d/scene';
 
-export function TrackMap({ corridor, telemetry, transform }: { corridor: Corridor; telemetry?: Telemetry; transform: ViewTransform }) {
+export function TrackMap({ corridor, telemetry, transform, timeIndex }: { corridor: Corridor; telemetry?: Telemetry; transform: ViewTransform; timeIndex?: number }) {
   const xValues = telemetry?.channels.x_m?.values ?? [];
   const yValues = telemetry?.channels.y_m?.values ?? [];
   const speedValues = telemetry?.channels.speed_mps?.values;
@@ -45,6 +46,7 @@ export function TrackMap({ corridor, telemetry, transform }: { corridor: Corrido
           const [x2, y2] = project(segment.x2, segment.y2);
           return <line data-testid="car-path-segment" key={`${index}-${segment.x1}-${segment.y1}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--fu-accent)" strokeWidth="4" vectorEffect="non-scaling-stroke" />;
         })}
+        {timeIndex !== undefined && (() => { const sample = carSample(telemetry, timeIndex); return sample ? <circle data-testid="car-marker" cx={project(sample.x, sample.y)[0]} cy={project(sample.x, sample.y)[1]} r="6" fill="#f3bd54" stroke="var(--fu-bg)" strokeWidth="2" vectorEffect="non-scaling-stroke" /> : null; })()}
       </g>
       {telemetry && speedRange ? (
         <g data-testid="speed-legend">

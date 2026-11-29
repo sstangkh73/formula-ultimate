@@ -513,3 +513,31 @@ Open and resolved problem reports for workbench work. Format:
   Timeline replaying a run (scrub time moves the car on the track map / 3D
   view). Keep the default Simulate viewport `g` transform that
   `Shell.test.tsx` reads.
+
+### Work 317: 3D viewport, view cube and nav bar, timeline replay, Completed
+
+- Done: `three` 0.187.0 and `@types/three` 0.187.0 (exact, lockfile).
+  `ui/src/viewport3d/` (`scene.ts`: `cameraPose` TOP/FRONT/RIGHT with zoom
+  and pan, `pathSegmentArrays` breaking on null, `carSample`;
+  `TrackView3D.tsx`: on-demand three.js render with injectable
+  `RendererFactory`, visible `view3d-unavailable` on WebGL failure).
+  Circuit workspace has `view-mode-2d` / `view-mode-3d` (2D default); view
+  face lifted into `Shell` (controlled `Viewport`); `Timeline` plays, steps
+  and scrubs `time_s` (`timeline-time`), and the `car-marker` follows it on
+  the 2D map and in 3D. 10 new Vitest tests (67 total).
+- Who: Codex wrote it (`artifacts/codex317_task.md`, log
+  `.loop/codex/20261129-070324.log`) and the review fixes
+  (`artifacts/codex317_fix.md`, log `.loop/codex/20261129-070945.log`):
+  first pass had no tests at all, rebuilt every geometry each timeline tick,
+  spread `Math.min`. Claude installed packages, specified, reviewed, wrote
+  the docs.
+- Gates: 1 PASS, 2 PASS with `ui/node_modules` parked (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (build OK with Vite
+  chunk-size warning 800 kB, `Tests 67 passed`). 5 not run.
+- Problems: Codex skipped a whole spec section (tests) and still reported
+  success; always compare the test count. The real WebGL path is not yet
+  exercised (jsdom fake renderer); check it when Gate 5 runs. New tests are
+  dense one-liners (style only).
+- Bugs: none opened or closed.
+- Next: Work 318, plan row "315": setups save/load and diff (`POST/GET
+  /api/setups`), run comparison overlay with deltas (`GET /api/compare`).

@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { api, type createApiClient } from './api/client';
 import type { Study } from './api/types';
 import { Shell } from './shell/Shell';
+import type { RendererFactory } from './viewport3d/TrackView3D';
 
 type Client = Pick<ReturnType<typeof createApiClient>, 'listStudies'> &
   Partial<Pick<ReturnType<typeof createApiClient>, 'createRun' | 'getRun' | 'getTelemetry' | 'listCircuits' | 'listCorridors'>>;
 
-export function App({ client = api, pollIntervalMs }: { client?: Client; pollIntervalMs?: number }) {
+export function App({ client = api, pollIntervalMs, createRenderer3D }: { client?: Client; pollIntervalMs?: number; createRenderer3D?: RendererFactory }) {
   const [studies, setStudies] = useState<Study[]>([]);
   const [studyId, setStudyId] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -21,5 +22,5 @@ export function App({ client = api, pollIntervalMs }: { client?: Client; pollInt
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
   }, [client]);
 
-  return <Shell studies={studies} selectedStudyId={studyId} onStudyChange={setStudyId} error={error} runClient={client} catalogueClient={client} pollIntervalMs={pollIntervalMs} />;
+  return <Shell studies={studies} selectedStudyId={studyId} onStudyChange={setStudyId} error={error} runClient={client} catalogueClient={client} pollIntervalMs={pollIntervalMs} createRenderer3D={createRenderer3D} />;
 }

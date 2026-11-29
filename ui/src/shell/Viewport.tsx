@@ -1,5 +1,6 @@
 import { Box, Hand, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import type { ViewFace } from '../viewport3d/scene';
 
 export interface ViewTransform {
   scale: number;
@@ -13,6 +14,8 @@ interface ViewportProps {
   onTransform: (value: ViewTransform) => void;
   content?: ReactNode;
   className?: string;
+  view?: ViewFace;
+  onViewChange?: (face: ViewFace) => void;
 }
 
 const MIN_SCALE = 0.2;
@@ -20,8 +23,9 @@ const MAX_SCALE = 8;
 
 const clampScale = (scale: number) => Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
 
-export function Viewport({ studyTitle, transform, onTransform, content, className }: ViewportProps) {
-  const [view, setView] = useState('FRONT');
+export function Viewport({ studyTitle, transform, onTransform, content, className, view: controlledView, onViewChange }: ViewportProps) {
+  const [internalView, setInternalView] = useState<ViewFace>('FRONT');
+  const view = controlledView ?? internalView;
   const transformValue = `translate(${transform.offsetX} ${transform.offsetY}) scale(${transform.scale})`;
   const changeScale = (factor: number) => {
     onTransform({ ...transform, scale: clampScale(transform.scale * factor) });
@@ -56,8 +60,8 @@ export function Viewport({ studyTitle, transform, onTransform, content, classNam
       <span className="fu-view-label">View: {view}</span>
       <div className="fu-view-cube" data-testid="view-cube">
         <span>VIEW</span>
-        {['TOP', 'FRONT', 'RIGHT'].map((face) => (
-          <button key={face} type="button" aria-label={`View ${face}`} onClick={() => setView(face)}>
+        {(['TOP', 'FRONT', 'RIGHT'] as ViewFace[]).map((face) => (
+          <button key={face} type="button" aria-label={`View ${face}`} aria-pressed={view === face} onClick={() => { setInternalView(face); onViewChange?.(face); }}>
             {face}
           </button>
         ))}

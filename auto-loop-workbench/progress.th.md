@@ -445,3 +445,29 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   `@types/three`) view cube และ nav bar ควบคุมกล้อง 3 มิติ และ Timeline เล่นซ้ำ
   การรัน (เลื่อนเวลาแล้วรถขยับบนแผนที่สนาม/มุมมอง 3 มิติ) ต้องคง `g` transform
   ของวิวพอร์ต Simulate เริ่มต้นที่ `Shell.test.tsx` อ่านอยู่
+
+### Work 317: วิวพอร์ต 3 มิติ, view cube และ nav bar, การเล่นซ้ำด้วยไทม์ไลน์, Completed
+
+- ทำแล้ว: `three` 0.187.0 และ `@types/three` 0.187.0 (เวอร์ชันแน่นอน, lockfile)
+  `ui/src/viewport3d/` (`scene.ts`: `cameraPose` TOP/FRONT/RIGHT พร้อม zoom
+  และ pan, `pathSegmentArrays` ที่ขาดเมื่อเจอ null, `carSample`;
+  `TrackView3D.tsx`: render three.js เมื่อจำเป็น ฉีด `RendererFactory` ได้
+  แสดง `view3d-unavailable` เมื่อ WebGL ล้มเหลว) workspace Circuit มี
+  `view-mode-2d` / `view-mode-3d` (ค่าเริ่มต้น 2D); หน้ามุมมองย้ายขึ้นไปที่ `Shell`
+  (`Viewport` แบบ controlled); `Timeline` เล่น, step และเลื่อน `time_s`
+  (`timeline-time`) และ `car-marker` ขยับตามทั้งบนแผนที่ 2 มิติและใน 3 มิติ
+  การทดสอบ Vitest ใหม่ 10 รายการ (รวม 67)
+- ผู้ทำ: Codex เขียน (`artifacts/codex317_task.md`, log
+  `.loop/codex/20261129-070324.log`) และแก้หลังรีวิว
+  (`artifacts/codex317_fix.md`, log `.loop/codex/20261129-070945.log`):
+  รอบแรกไม่มีการทดสอบเลย, สร้าง geometry ใหม่ทุก tick ของไทม์ไลน์, ใช้ `Math.min`
+  แบบ spread Claude ติดตั้งแพ็กเกจ เขียน spec รีวิว และเขียนเอกสาร
+- Gates: 1 PASS, 2 PASS เมื่อย้าย `ui/node_modules` ออก (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (build OK มีคำเตือน
+  ขนาด chunk 800 kB ของ Vite, `Tests 67 passed`) 5 ไม่ได้รัน
+- ปัญหา: Codex ข้ามทั้งหมวดของ spec (การทดสอบ) แต่ยังรายงานว่าสำเร็จ ให้เทียบจำนวน
+  การทดสอบทุกครั้ง เส้นทาง WebGL จริงยังไม่ถูกใช้ (renderer ปลอมใน jsdom) ให้ตรวจเมื่อรัน
+  Gate 5 การทดสอบใหม่เขียนแน่นบรรทัดเดียว (เรื่องสไตล์เท่านั้น)
+- บั๊ก: ไม่มีการเปิดหรือปิด
+- ถัดไป: Work 318 แผนแถว "315": บันทึก/โหลด setup และ diff (`POST/GET
+  /api/setups`), overlay เปรียบเทียบ run พร้อมค่าต่าง (`GET /api/compare`)
