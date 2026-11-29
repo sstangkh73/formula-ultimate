@@ -55,7 +55,8 @@ export interface OptimizationRequest { study_id: string; base_parameters: Record
 export interface OptimizationResult { optimization_id?: string; status: string; metric: string; metric_unit?: string; direction: Direction; claim_level?: string; budget?: number; error?: string | null; baseline: { index?: number; run_id?: string; parameters: Record<string, number>; metric_value: number | null } | null; best: { index?: number; parameters: Record<string, number>; metric_value: number | null; run_id: string } | null; evaluations: { index?: number; phase?: string; parameters: Record<string, number>; metric_value: number | null; run_id: string; status?: string; error?: string }[]; [key: string]: unknown }
 export interface AssistantSuggestion { parameter: string; value: number; rationale: string }
 export interface AssistantResponse { provider: string; model?: string | null; text: string; suggestions: AssistantSuggestion[]; evidence_note?: string }
-export interface ProviderInfo { provider: string; configured: boolean; default_model: string; key_env: string[] }
+export interface ProviderInfo { provider: string; configured: boolean; default_model: string; key_env: string[]; label?: string; selected?: boolean; custom?: boolean; editable?: boolean; base_url?: string; format?: string; key_source?: 'app' | 'environment' | null; key_saved?: boolean }
+export interface ProviderSettingsBody { api_key?: string; label?: string; base_url?: string; model?: string; format?: string }
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export interface ChatToolCall { name: string; arguments: Record<string, unknown>; result?: unknown; error?: string }
 export interface ChatRequest { messages: ChatMessage[]; provider?: string; model?: string; max_tool_calls?: number; max_runs?: number }

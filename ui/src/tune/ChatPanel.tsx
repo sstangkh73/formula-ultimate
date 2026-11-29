@@ -1,3 +1,5 @@
+import type { ProviderInfo } from '../api/types';
+import { ProviderSettings } from './ProviderSettings';
 import type { useChat } from './useChat';
 
 function formatResult(result: unknown) {
@@ -5,13 +7,19 @@ function formatResult(result: unknown) {
   return text.length > 4000 ? `${text.slice(0, 4000)}…` : text;
 }
 
+function optionLabel(item: ProviderInfo) {
+  if (item.custom) return `${item.label ?? item.provider} (${item.configured ? 'custom' : 'custom, incomplete'})`;
+  return item.configured ? item.provider : `${item.provider} (set ${item.key_env.join(' or ')})`;
+}
+
 export function ChatPanel({ chat }: { chat: ReturnType<typeof useChat> }) {
   const selected = chat.providers.find((item) => item.provider === chat.provider);
   const disabled = !chat.input.trim() || chat.pending;
   return <section className="fu-chat-panel" data-testid="assistant-chat">
     <h2>AI chat</h2>
-    <label>Provider<select data-testid="assistant-provider-select" value={chat.provider} onChange={(event) => chat.setProvider(event.target.value)}>{chat.providers.map((item) => <option key={item.provider} value={item.provider} disabled={!item.configured}>{item.configured ? item.provider : `${item.provider} (set ${item.key_env.join(' or ')})`}</option>)}</select></label>
+    <label>Provider<select data-testid="assistant-provider-select" value={chat.provider} onChange={(event) => chat.setProvider(event.target.value)}>{chat.providers.map((item) => <option key={item.provider} value={item.provider} disabled={!item.configured}>{optionLabel(item)}</option>)}</select></label>
     {selected && <div data-testid="assistant-provider-hint">Default model: {selected.default_model}</div>}
+    {chat.canEditProviders && <ProviderSettings providers={chat.providers} saveProvider={chat.saveProvider} deleteProvider={chat.deleteProvider} />}
     {(chat.providerError || chat.error) && <div role="alert" data-testid="assistant-chat-error">{[chat.providerError && `Providers: ${chat.providerError}`, chat.error].filter(Boolean).join(' · ')}</div>}
     <label>Model<input data-testid="assistant-model-input" value={chat.model} placeholder={selected?.default_model} onChange={(event) => chat.setModel(event.target.value)} /></label>
     <label>Max runs per request<input type="number" data-testid="assistant-max-runs" min={0} max={50} value={chat.maxRuns} onChange={(event) => chat.setMaxRuns(event.target.value)} /></label>

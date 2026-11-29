@@ -201,7 +201,7 @@ def anthropic_explain(study, run, *, model, client) -> dict:
     return _parse_explain_reply(_reply_text(response), "anthropic")
 
 
-def _default_client():
+def _default_client(api_key: str | None = None):
     try:
         import anthropic
     except ImportError as exc:
@@ -209,7 +209,8 @@ def _default_client():
             "the anthropic package is not installed; install the workbench extra to use "
             "the anthropic provider (ANTHROPIC_API_KEY is set)"
         ) from exc
-    return anthropic.Anthropic()
+    # The key may come from the app-saved .env (Work 334), not os.environ.
+    return anthropic.Anthropic(api_key=api_key) if api_key else anthropic.Anthropic()
 
 
 def explain_run(run, *, environ=None, client_factory=None, provider=None, model=None, client_factories=None, http_client=None) -> dict:
@@ -224,7 +225,7 @@ def explain_run(run, *, environ=None, client_factory=None, provider=None, model=
     elif provider_name == "anthropic":
         model = (model or "").strip() or environ.get(MODEL_ENV, "").strip() or DEFAULT_ANTHROPIC_MODEL
         try:
-            client = client_factory() if client_factory else _default_client()
+            client = client_factory() if client_factory else _default_client(environ.get(API_KEY_ENV, "").strip() or None)
         except AssistantUnavailableError:
             raise
         except Exception as exc:  # noqa: BLE001 - client setup failures become HTTP 502

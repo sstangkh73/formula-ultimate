@@ -5,7 +5,7 @@ import { Shell } from './shell/Shell';
 import type { RendererFactory } from './viewport3d/TrackView3D';
 
 type Client = Pick<ReturnType<typeof createApiClient>, 'listStudies'> &
-  Partial<Pick<ReturnType<typeof createApiClient>, 'createRun' | 'getRun' | 'getTelemetry' | 'listCircuits' | 'listCorridors' | 'createSetup' | 'listSetups' | 'compareRuns' | 'createSweep' | 'getSweep' | 'createOptimization' | 'getOptimization' | 'explainRun' | 'listProviders' | 'chat'>>;
+  Partial<Pick<ReturnType<typeof createApiClient>, 'createRun' | 'getRun' | 'getTelemetry' | 'listCircuits' | 'listCorridors' | 'createSetup' | 'listSetups' | 'compareRuns' | 'createSweep' | 'getSweep' | 'createOptimization' | 'getOptimization' | 'explainRun' | 'listProviders' | 'saveProvider' | 'deleteProvider' | 'chat'>>;
 
 export function App({ client = api, pollIntervalMs, createRenderer3D }: { client?: Client; pollIntervalMs?: number; createRenderer3D?: RendererFactory }) {
   const [studies, setStudies] = useState<Study[]>([]);

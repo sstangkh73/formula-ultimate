@@ -1,4 +1,4 @@
-import type { AssistantResponse, ChatRequest, ChatResponse, Circuit, CompareResult, Corridor, Health, OptimizationRequest, OptimizationResult, ProviderInfo, RunRecord, RunSummary, Setup, Study, SweepRequest, SweepResult, Telemetry } from './types';
+import type { AssistantResponse, ChatRequest, ChatResponse, Circuit, CompareResult, Corridor, Health, OptimizationRequest, OptimizationResult, ProviderInfo, ProviderSettingsBody, RunRecord, RunSummary, Setup, Study, SweepRequest, SweepResult, Telemetry } from './types';
 import { isTerminal } from './types';
 
 export class ApiError extends Error {
@@ -39,6 +39,8 @@ export function createApiClient(baseUrl = '', fetchImpl: typeof fetch = fetch) {
     getOptimization: (id: string) => request<OptimizationResult>(`/api/optimizations/${encodeURIComponent(id)}`),
     explainRun: (runId: string) => request<AssistantResponse>('/api/assistant/explain', json('POST', { run_id: runId })),
     listProviders: () => request<ProviderInfo[]>('/api/assistant/providers'),
+    saveProvider: (name: string, body: ProviderSettingsBody) => request<ProviderInfo[]>(`/api/assistant/providers/${encodeURIComponent(name)}`, json('PUT', body)),
+    deleteProvider: (name: string) => request<ProviderInfo[]>(`/api/assistant/providers/${encodeURIComponent(name)}`, { method: 'DELETE' }),
     chat: (body: ChatRequest, signal?: AbortSignal) => request<ChatResponse>('/api/assistant/chat', { ...json('POST', body), signal }),
   };
 }

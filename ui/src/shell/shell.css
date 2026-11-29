@@ -824,6 +824,14 @@ button {
 .fu-chat-transcript pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; font: 10px var(--fu-mono); }
 .fu-chat-transcript details { margin-top: 6px; }
 .fu-chat-transcript [role='alert'] { color: var(--fu-error); }
+.fu-provider-settings { margin-top: 8px; border: 1px solid var(--fu-border); padding: 6px 8px; }
+.fu-provider-settings summary { cursor: pointer; color: var(--fu-text); }
+.fu-provider-settings h3 { margin: 10px 0 4px; font-size: 11px; }
+.fu-provider-settings p, .fu-provider-row { margin: 6px 0; overflow-wrap: anywhere; }
+.fu-provider-row { border-top: 1px solid var(--fu-border); padding-top: 6px; }
+.fu-provider-row small, .fu-provider-note { color: var(--fu-text-muted); }
+.fu-provider-settings code { font: 10px var(--fu-mono); }
+.fu-provider-settings [role='alert'] { color: var(--fu-error); }
 .fu-sweep-best circle { stroke: var(--fu-warning); stroke-width: 3; }
 .fu-sweep-legend { color: var(--fu-text-muted); font-family: var(--fu-mono); font-size: 11px; }
 .sweep-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 11px; }

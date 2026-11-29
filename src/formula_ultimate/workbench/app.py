@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-import os
 from pathlib import Path
 from typing import Any
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 
 from formula_ultimate.workbench import CLAIM_LEVEL, WORKBENCH_VERSION
@@ -26,6 +25,13 @@ from formula_ultimate.workbench.assistant import (
 from formula_ultimate.workbench.providers import list_providers
 from formula_ultimate.workbench.providers import UnknownProviderError
 from formula_ultimate.workbench.chat import ChatValidationError, run_chat
+from formula_ultimate.workbench.settings import (
+    AssistantSettings,
+    ProviderNotFoundError,
+    SettingsValidationError,
+    delete_provider,
+    save_provider,
+)
 from formula_ultimate.workbench.tools import build_tools, tool_catalog
 from formula_ultimate.workbench.studies import (
     ParameterValidationError,
@@ -48,10 +54,16 @@ def create_app(
     assistant_client_factory=None,
     assistant_client_factories=None,
     assistant_http_client=None,
+    env_file: str | Path | None = None,
 ) -> FastAPI:
-    """Build the workbench app. All state lives under ``data_dir``."""
+    """Build the workbench app. All state lives under ``data_dir``.
+
+    Assistant keys and custom providers typed in the app are saved to
+    ``env_file`` (default ``<data_dir>/.env``) and read back on the next start.
+    """
     data_path = Path(data_dir)
     data_path.mkdir(parents=True, exist_ok=True)
+    settings = AssistantSettings(Path(env_file) if env_file is not None else data_path / ".env")
 
     runs = RunManager(data_path)
     setups = SetupStore(data_path)
@@ -73,6 +85,7 @@ def create_app(
     app.state.assistant_client_factory = assistant_client_factory
     app.state.assistant_client_factories = assistant_client_factories
     app.state.assistant_http_client = assistant_http_client
+    app.state.assistant_settings = settings
 
     @app.get("/api/health")
     def health() -> dict:
@@ -240,7 +253,7 @@ def create_app(
         except KeyError:
             raise HTTPException(status_code=404, detail=f"unknown run: {run_id}") from None
         try:
-            return explain_run(record, client_factory=app.state.assistant_client_factory)
+            return explain_run(record, environ=settings.environ(), client_factory=app.state.assistant_client_factory)
         except RunNotFinishedError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from None
         except AssistantUnavailableError as exc:
@@ -248,9 +261,39 @@ def create_app(
         except AssistantProviderError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from None
 
+    def _provider_rows() -> list[dict]:
+        return list_providers(settings.environ(), saved=settings.saved())
+
     @app.get("/api/assistant/providers")
     def assistant_providers() -> list[dict]:
-        return list_providers(os.environ)
+        return _provider_rows()
+
+    @app.put("/api/assistant/providers/{name}")
+    async def save_assistant_provider(name: str, request: Request) -> list[dict]:
+        # JSON only: a cross-site form cannot send this without a CORS preflight.
+        if not request.headers.get("content-type", "").lower().startswith("application/json"):
+            raise HTTPException(status_code=415, detail="send the settings as application/json")
+        try:
+            body = await request.json()
+        except ValueError:
+            raise HTTPException(status_code=422, detail="body: must be valid JSON") from None
+        try:
+            save_provider(settings, name, body)
+        except SettingsValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=f"could not write {settings.path.name}: {type(exc).__name__}") from None
+        return _provider_rows()
+
+    @app.delete("/api/assistant/providers/{name}")
+    def delete_assistant_provider(name: str) -> list[dict]:
+        try:
+            delete_provider(settings, name)
+        except ProviderNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=exc.args[0]) from None
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=f"could not write {settings.path.name}: {type(exc).__name__}") from None
+        return _provider_rows()
 
     @app.get("/api/assistant/tools")
     def assistant_tools() -> list[dict]:
@@ -263,6 +306,7 @@ def create_app(
                 app, body.get("messages"), provider=body.get("provider"), model=body.get("model"),
                 max_tool_calls=12 if body.get("max_tool_calls") is None else body.get("max_tool_calls"),
                 max_runs=50 if body.get("max_runs") is None else body.get("max_runs"),
+                environ=settings.environ(),
                 client_factories=app.state.assistant_client_factories,
                 http_client=app.state.assistant_http_client,
             )

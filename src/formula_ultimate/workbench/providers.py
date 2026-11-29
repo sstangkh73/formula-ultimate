@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 import json
+import re
 from typing import Any, Mapping
 
 
@@ -43,25 +44,87 @@ PROVIDERS = {
 ALL_KEY_HINT = (
     "set ANTHROPIC_API_KEY (anthropic), OPENAI_API_KEY (openai), "
     "GEMINI_API_KEY or GOOGLE_API_KEY (gemini), or FU_ASSISTANT_BASE_URL with optional "
-    "FU_ASSISTANT_API_KEY (openai_compatible); FU_ASSISTANT_PROVIDER=fake gives the "
+    "FU_ASSISTANT_API_KEY (openai_compatible), or add a custom provider with a base URL "
+    "under Providers & API keys in the AI chat panel; FU_ASSISTANT_PROVIDER=fake gives the "
     "offline rule-based provider"
 )
+
+# Keys the app may save for built-in vendors (Work 334).
+BUILTIN_KEY_ENV = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY"}
+
+# Named custom providers that need a base URL (Work 334):
+# FU_CUSTOM_PROVIDERS=id1,id2 and FU_CUSTOM_<ID>_{LABEL,BASE_URL,API_KEY,MODEL,FORMAT}.
+CUSTOM_LIST_ENV = "FU_CUSTOM_PROVIDERS"
+CUSTOM_FORMATS = ("openai", "anthropic")
+_CUSTOM_ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
+
+
+@dataclass(frozen=True)
+class CustomProvider:
+    id: str
+    label: str
+    base_url: str
+    api_key: str
+    model: str
+    format: str
+
+
+def valid_custom_id(name: str) -> bool:
+    return bool(_CUSTOM_ID_RE.match(name)) and name not in PROVIDERS
+
+
+def custom_env_key(name: str, field: str) -> str:
+    return f"FU_CUSTOM_{name.upper()}_{field}"
+
+
+def custom_providers(environ: Mapping[str, str]) -> dict[str, CustomProvider]:
+    result: dict[str, CustomProvider] = {}
+    for raw in environ.get(CUSTOM_LIST_ENV, "").split(","):
+        name = raw.strip().lower()
+        if not valid_custom_id(name) or name in result:
+            continue
+
+        def get(field: str) -> str:
+            return environ.get(custom_env_key(name, field), "").strip()
+
+        fmt = get("FORMAT").lower() or "openai"
+        result[name] = CustomProvider(name, get("LABEL") or name, get("BASE_URL"), get("API_KEY"), get("MODEL"), fmt)
+    return result
+
+
+def known_names(environ: Mapping[str, str]) -> tuple[str, ...]:
+    return PROVIDER_ORDER + tuple(custom_providers(environ))
 
 
 def is_configured(name: str, environ: Mapping[str, str]) -> bool:
     if name == "fake":
         return True
+    if name not in PROVIDERS:
+        custom = custom_providers(environ).get(name)
+        return bool(custom and custom.base_url and custom.model and custom.format in CUSTOM_FORMATS)
     info = PROVIDERS[name]
     if any(environ.get(key, "").strip() for key in info.key_env):
         return True
     return name == "openai_compatible" and bool(environ.get("FU_ASSISTANT_BASE_URL", "").strip())
 
 
-def _valid_names() -> str:
-    return ", ".join(PROVIDER_ORDER)
+def _valid_names(environ: Mapping[str, str]) -> str:
+    return ", ".join(known_names(environ))
 
 
 def _unavailable(name: str, environ: Mapping[str, str]) -> AssistantUnavailableError:
+    if name not in PROVIDERS:
+        custom = custom_providers(environ)[name]
+        missing = []
+        if not custom.base_url:
+            missing.append(custom_env_key(name, "BASE_URL"))
+        if not custom.model:
+            missing.append(custom_env_key(name, "MODEL"))
+        if custom.format not in CUSTOM_FORMATS:
+            missing.append(f"{custom_env_key(name, 'FORMAT')} set to one of {', '.join(CUSTOM_FORMATS)}")
+        return AssistantUnavailableError(
+            f"the custom provider {name} needs {' and '.join(missing)}; edit it under Providers & API keys"
+        )
     info = PROVIDERS[name]
     required = " or ".join(info.key_env)
     if name == "openai_compatible":
@@ -72,20 +135,22 @@ def _unavailable(name: str, environ: Mapping[str, str]) -> AssistantUnavailableE
 
 
 def resolve_provider_name(
-    requested: str | None, environ: Mapping[str, str], auto_order: tuple[str, ...] = AUTO_ORDER
+    requested: str | None, environ: Mapping[str, str], auto_order: tuple[str, ...] | None = None
 ) -> str:
+    if auto_order is None:
+        auto_order = AUTO_ORDER + tuple(custom_providers(environ))
     value = requested.strip().lower() if requested is not None and requested.strip() else ""
     from_environment = False
     if not value:
         value = environ.get("FU_ASSISTANT_PROVIDER", "").strip().lower()
         from_environment = bool(value)
     if value:
-        if value not in PROVIDER_ORDER:
+        if value not in known_names(environ):
             if from_environment:
                 raise AssistantUnavailableError(
-                    f"unknown FU_ASSISTANT_PROVIDER value {value!r}; use one of {_valid_names()}; {ALL_KEY_HINT}"
+                    f"unknown FU_ASSISTANT_PROVIDER value {value!r}; use one of {_valid_names(environ)}; {ALL_KEY_HINT}"
                 )
-            raise UnknownProviderError(f"unknown assistant provider {value!r}; use one of {_valid_names()}")
+            raise UnknownProviderError(f"unknown assistant provider {value!r}; use one of {_valid_names(environ)}")
         if not is_configured(value, environ):
             raise _unavailable(value, environ)
         return value
@@ -95,7 +160,16 @@ def resolve_provider_name(
     raise AssistantUnavailableError("no assistant provider available: " + ALL_KEY_HINT)
 
 
-def list_providers(environ: Mapping[str, str]) -> list[dict]:
+def _key_source(keys: list[str], environ: Mapping[str, str], saved: Mapping[str, str] | None) -> str | None:
+    if saved is not None and any(saved.get(key, "").strip() for key in keys):
+        return "app"
+    if any(environ.get(key, "").strip() for key in keys):
+        return "environment"
+    return None
+
+
+def list_providers(environ: Mapping[str, str], saved: Mapping[str, str] | None = None) -> list[dict]:
+    """Provider rows for the UI. Never includes key values."""
     try:
         selected = resolve_provider_name(None, environ)
     except AssistantUnavailableError:
@@ -115,7 +189,27 @@ def list_providers(environ: Mapping[str, str]) -> list[dict]:
             row["base_url_env"] = "FU_ASSISTANT_BASE_URL"
         if name == selected and environ.get("FU_ASSISTANT_MODEL", "").strip():
             row["default_model"] = environ["FU_ASSISTANT_MODEL"].strip()
+        row["key_source"] = _key_source(list(info.key_env), environ, saved)
+        row["key_saved"] = row["key_source"] is not None
+        row["editable"] = name in BUILTIN_KEY_ENV
         rows.append(row)
+    for name, custom in custom_providers(environ).items():
+        key_env = custom_env_key(name, "API_KEY")
+        source = _key_source([key_env], environ, saved)
+        rows.append({
+            "provider": name,
+            "label": custom.label,
+            "configured": is_configured(name, environ),
+            "default_model": custom.model,
+            "key_env": [key_env],
+            "selected": name == selected,
+            "custom": True,
+            "editable": True,
+            "base_url": custom.base_url,
+            "format": custom.format,
+            "key_source": source,
+            "key_saved": source is not None,
+        })
     return rows
 
 
@@ -237,10 +331,8 @@ def _anthropic_messages(messages: list[dict]) -> list[dict]:
 
 
 class AnthropicProvider(AssistantProvider):
-    name = "anthropic"
-
-    def __init__(self, model: str, client: Any, secrets: tuple[str, ...] = ()):
-        self.model, self.client, self.secrets = model, client, secrets
+    def __init__(self, model: str, client: Any, secrets: tuple[str, ...] = (), name: str = "anthropic"):
+        self.model, self.client, self.secrets, self.name = model, client, secrets, name
 
     def complete(self, system, messages, tools, max_tokens=2000):
         kwargs = {"model": self.model, "max_tokens": max_tokens, "system": system, "messages": _anthropic_messages(messages)}
@@ -387,8 +479,37 @@ class GeminiProvider(AssistantProvider):
                 client.close()
 
 
+def _build_custom(custom: CustomProvider, environ, model, factories):
+    selected_model = (model or "").strip() or custom.model or environ.get("FU_ASSISTANT_MODEL", "").strip()
+    if not selected_model:
+        raise AssistantUnavailableError(f"the custom provider {custom.id} needs a model; edit it under Providers & API keys")
+    key = custom.api_key
+    try:
+        if custom.id in factories:
+            client = factories[custom.id]()
+        else:
+            package = "anthropic" if custom.format == "anthropic" else "openai"
+            try:
+                module = __import__(package)
+            except ImportError as exc:
+                raise AssistantUnavailableError(
+                    f"the {package} package is not installed; install the workbench extra to use {custom.id}"
+                ) from exc
+            cls = module.Anthropic if package == "anthropic" else module.OpenAI
+            client = cls(api_key=key or "not-needed", base_url=custom.base_url)
+    except AssistantUnavailableError:
+        raise
+    except Exception as exc:
+        raise AssistantProviderError(f"{custom.id} client could not be created: {_scrub(str(exc), (key,))}") from exc
+    if custom.format == "anthropic":
+        return AnthropicProvider(selected_model, client, (key,), name=custom.id)
+    return OpenAIProvider(selected_model, client, custom.id, (key,))
+
+
 def build_provider(name, environ, *, model=None, client_factories=None, http_client=None):
     resolved = resolve_provider_name(name, environ)
+    if resolved not in PROVIDERS:
+        return _build_custom(custom_providers(environ)[resolved], environ, model, client_factories or {})
     info = PROVIDERS[resolved]
     selected_model = (model or "").strip() or environ.get("FU_ASSISTANT_MODEL", "").strip() or info.default_model
     if resolved == "fake":

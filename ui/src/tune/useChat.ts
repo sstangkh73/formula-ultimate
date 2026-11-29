@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ChatMessage, ChatResponse, ProviderInfo, RunRecord } from '../api/types';
+import type { ChatMessage, ChatResponse, ProviderInfo, ProviderSettingsBody, RunRecord } from '../api/types';
 
 export type ChatTranscriptEntry =
   | { kind: 'user'; content: string }
@@ -8,6 +8,8 @@ export type ChatTranscriptEntry =
 
 export interface UseChatOptions {
   listProviders?: () => Promise<ProviderInfo[]>;
+  saveProvider?: (name: string, body: ProviderSettingsBody) => Promise<ProviderInfo[]>;
+  deleteProvider?: (name: string) => Promise<ProviderInfo[]>;
   chat?: (body: { messages: ChatMessage[]; provider?: string; model?: string; max_runs?: number }, signal?: AbortSignal) => Promise<ChatResponse>;
   getRun?: (id: string) => Promise<RunRecord>;
   onRunsStarted: (records: RunRecord[]) => void;
@@ -17,7 +19,7 @@ export interface UseChatOptions {
 
 const fallbackProvider: ProviderInfo = { provider: 'fake', configured: true, default_model: 'fake', key_env: [] };
 
-export function useChat({ listProviders, chat, getRun, onRunsStarted, log, confirm = window.confirm }: UseChatOptions) {
+export function useChat({ listProviders, saveProvider: saveProviderRequest, deleteProvider: deleteProviderRequest, chat, getRun, onRunsStarted, log, confirm = window.confirm }: UseChatOptions) {
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
   const [providerError, setProviderError] = useState<string | null>(null);
   const [provider, setProvider] = useState('fake');
@@ -53,6 +55,33 @@ export function useChat({ listProviders, chat, getRun, onRunsStarted, log, confi
     }
     return () => { active = false; mountedRef.current = false; requestGeneration.current += 1; controllerRef.current?.abort(); };
   }, [listProviders, log]);
+
+  const applyProviders = useCallback((loaded: ProviderInfo[], prefer?: string) => {
+    setProviders(loaded);
+    setProviderError(null);
+    setProvider((current) => {
+      const usable = (name?: string) => !!name && loaded.some((item) => item.provider === name && item.configured);
+      if (usable(prefer)) return prefer!;
+      if (usable(current)) return current;
+      return loaded.find((item) => item.configured && item.provider !== 'fake')?.provider ?? 'fake';
+    });
+  }, []);
+
+  const saveProvider = useCallback(async (name: string, body: ProviderSettingsBody) => {
+    if (!saveProviderRequest) throw new Error('Saving provider settings is not available');
+    const loaded = await saveProviderRequest(name, body);
+    if (!mountedRef.current) return;
+    applyProviders(loaded, name);
+    log(`Saved assistant provider settings for ${name}`);
+  }, [applyProviders, log, saveProviderRequest]);
+
+  const deleteProvider = useCallback(async (name: string) => {
+    if (!deleteProviderRequest) throw new Error('Removing provider settings is not available');
+    const loaded = await deleteProviderRequest(name);
+    if (!mountedRef.current) return;
+    applyProviders(loaded);
+    log(`Removed saved assistant provider settings for ${name}`);
+  }, [applyProviders, deleteProviderRequest, log]);
 
   const setMaxRuns = useCallback((value: number | string) => {
     const parsed = typeof value === 'number' ? value : Number(value);
@@ -108,5 +137,5 @@ export function useChat({ listProviders, chat, getRun, onRunsStarted, log, confi
     });
   }, [chat, confirm, getRun, input, log, maxRuns, model, onRunsStarted, pending, provider, transcript]);
 
-  return { providers, providerError, provider, model, maxRuns, input, transcript, pending, error, setProvider, setModel, setMaxRuns, setInput, send, stop };
+  return { providers, providerError, provider, model, maxRuns, input, transcript, pending, error, setProvider, setModel, setMaxRuns, setInput, send, stop, saveProvider, deleteProvider, canEditProviders: !!saveProviderRequest };
 }

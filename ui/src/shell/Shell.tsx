@@ -49,7 +49,7 @@ interface ShellProps {
   setupClient?: { createSetup?: (body: { name: string; study_id: string; parameters: Record<string, number> }) => Promise<Setup>; listSetups?: () => Promise<Setup[]> };
   compareClient?: { compareRuns?: (ids: string[]) => Promise<import('../api/types').CompareResult>; getTelemetry?: (id: string) => Promise<Telemetry> };
   sweepClient?: { createSweep?: (body: SweepRequest) => Promise<SweepResult>; getSweep?: (id: string) => Promise<SweepResult> };
-  tuneClient?: { createOptimization?: (body: OptimizationRequest) => Promise<OptimizationResult>; getOptimization?: (id: string) => Promise<OptimizationResult>; explainRun?: (runId: string) => Promise<AssistantResponse>; listProviders?: () => Promise<import('../api/types').ProviderInfo[]>; chat?: (body: import('../api/types').ChatRequest, signal?: AbortSignal) => Promise<import('../api/types').ChatResponse> };
+  tuneClient?: { createOptimization?: (body: OptimizationRequest) => Promise<OptimizationResult>; getOptimization?: (id: string) => Promise<OptimizationResult>; explainRun?: (runId: string) => Promise<AssistantResponse>; listProviders?: () => Promise<import('../api/types').ProviderInfo[]>; saveProvider?: (name: string, body: import('../api/types').ProviderSettingsBody) => Promise<import('../api/types').ProviderInfo[]>; deleteProvider?: (name: string) => Promise<import('../api/types').ProviderInfo[]>; chat?: (body: import('../api/types').ChatRequest, signal?: AbortSignal) => Promise<import('../api/types').ChatResponse> };
   pollIntervalMs?: number;
   createRenderer3D?: RendererFactory;
 }
@@ -103,7 +103,9 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
   const chatGetRun = useMemo(() => runClient.getRun ? (id: string) => runClient.getRun!(id) : undefined, [runClient]);
   const chatListProviders = useMemo(() => tuneClient?.listProviders, [tuneClient]);
   const chatRequest = useMemo(() => tuneClient?.chat, [tuneClient]);
-  const chat = useChat({ listProviders: chatListProviders, chat: chatRequest, getRun: chatGetRun, onRunsStarted, log });
+  const chatSaveProvider = useMemo(() => tuneClient?.saveProvider, [tuneClient]);
+  const chatDeleteProvider = useMemo(() => tuneClient?.deleteProvider, [tuneClient]);
+  const chat = useChat({ listProviders: chatListProviders, saveProvider: chatSaveProvider, deleteProvider: chatDeleteProvider, chat: chatRequest, getRun: chatGetRun, onRunsStarted, log });
   const resultRun = useMemo(() => [...runs].reverse().find((entry) => isTerminal(entry.status) && entry.record), [runs]);
   const runClientRef = useRef(runClient);
   runClientRef.current = runClient;
