@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { HelpCircle } from 'lucide-react';
-import { isTerminal, type Circuit, type Corridor, type RunRecord, type Study } from '../api/types';
+import { isTerminal, type Circuit, type Corridor, type RunRecord, type Setup, type Study } from '../api/types';
 import type { Telemetry } from '../api/types';
 import { defaultDraft, parseParameterValue, parseSeed } from '../params/validation';
 import type { RunClient } from '../run/useRunManager';
@@ -21,6 +21,8 @@ import { TrackMap } from '../circuit/TrackMap';
 import { TrackView3D, type RendererFactory } from '../viewport3d/TrackView3D';
 import type { ViewFace } from '../viewport3d/scene';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
+import { SetupsPanel } from '../setups/SetupsPanel';
+import { ComparePanel } from '../results/ComparePanel';
 import type { WorkspaceId } from './workspaces';
 import './shell.css';
 
@@ -38,11 +40,13 @@ interface ShellProps {
   error: string | null;
   runClient?: RunClient;
   catalogueClient?: { listCircuits?: () => Promise<Circuit[]>; listCorridors?: () => Promise<Corridor[]> };
+  setupClient?: { createSetup?: (body: { name: string; study_id: string; parameters: Record<string, number> }) => Promise<Setup>; listSetups?: () => Promise<Setup[]> };
+  compareClient?: { compareRuns?: (ids: string[]) => Promise<import('../api/types').CompareResult>; getTelemetry?: (id: string) => Promise<Telemetry> };
   pollIntervalMs?: number;
   createRenderer3D?: RendererFactory;
 }
 
-export function Shell({ studies, selectedStudyId, onStudyChange, error, runClient = {}, catalogueClient, pollIntervalMs, createRenderer3D }: ShellProps) {
+export function Shell({ studies, selectedStudyId, onStudyChange, error, runClient = {}, catalogueClient, setupClient, compareClient, pollIntervalMs, createRenderer3D }: ShellProps) {
   const [workspace, setWorkspace] = useState<WorkspaceId>('simulate');
   const [logs, setLogs] = useState<string[]>([]);
   const [browserWidth, setBrowserWidth] = useState(220);
@@ -73,6 +77,25 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
   const [catalogueError, setCatalogueError] = useState<string | null>(null);
   const [selectedCorridorId, setSelectedCorridorId] = useState('');
   const catalogueLoadedRef = useRef(false);
+  const [setups, setSetups] = useState<Setup[]>([]);
+  const [setupsLoading, setSetupsLoading] = useState(false);
+  const [setupsError, setSetupsError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const setupsLoadedRef = useRef(false);
+  useEffect(() => {
+    if (workspace !== 'setup' || setupsLoadedRef.current) return;
+    setupsLoadedRef.current = true;
+    if (!setupClient?.listSetups) {
+      setSetupsError('setup API not available');
+      log('Setup error: setup API not available');
+      return;
+    }
+    setSetupsLoading(true);
+    setupClient.listSetups().then(setSetups).catch((reason: unknown) => {
+      const message = reason instanceof Error ? reason.message : String(reason);
+      setSetupsError(message); log(`Setup error: ${message}`);
+    }).finally(() => setSetupsLoading(false));
+  }, [log, setupClient, workspace]);
   useEffect(() => {
     if (workspace !== 'circuit' || catalogueLoadedRef.current) return;
     catalogueLoadedRef.current = true;
@@ -197,6 +220,27 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
     log('Stop requested');
     stop();
   }, [log, stop]);
+  const reloadSetups = useCallback(async () => {
+    if (!setupClient?.listSetups) return;
+    setSetupsLoading(true);
+    try { setSetups(await setupClient.listSetups()); setSetupsError(null); }
+    catch (reason: unknown) { const message = reason instanceof Error ? reason.message : String(reason); setSetupsError(message); log(`Setup error: ${message}`); }
+    finally { setSetupsLoading(false); }
+  }, [log, setupClient]);
+  const onSaveSetup = useCallback(async (name: string) => {
+    markAllTouched();
+    if (!study || Object.keys(validation.errors).length > 0) return;
+    if (!setupClient?.createSetup) { setSetupsError('setup API not available'); log('Setup error: setup API not available'); return; }
+    setSaving(true);
+    try { await setupClient.createSetup({ name, study_id: study.study_id, parameters: validation.values }); log(`Setup saved: ${name}`); await reloadSetups(); }
+    catch (reason: unknown) { const message = reason instanceof Error ? reason.message : String(reason); setSetupsError(message); log(`Setup error: ${message}`); }
+    finally { setSaving(false); }
+  }, [log, markAllTouched, reloadSetups, setupClient, study, validation.errors, validation.values]);
+  const onLoadSetup = useCallback((setup: Setup) => {
+    if (!study || setup.study_id !== study.study_id) return;
+    const next = Object.fromEntries(study.parameters.map((parameter) => [parameter.name, setup.parameters[parameter.name] === undefined ? draft[parameter.name] ?? String(parameter.default) : String(setup.parameters[parameter.name])]));
+    setDraft(next); setApplied(next); setTouched(new Set()); log(`Setup loaded: ${setup.name}`);
+  }, [draft, log, study]);
   const onFit = useCallback(() => setTransform({ scale: 1, offsetX: 0, offsetY: 0 }), []);
   const selectedCorridor = corridors.find((corridor) => corridor.corridor_id === selectedCorridorId) ?? corridors[0];
   const corridorTelemetry = selectedCorridor && telemetry?.state === 'ready' && resultRun?.record?.study_id === 'corridor_lap'
@@ -265,7 +309,7 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
             view={viewFace}
             onViewChange={setViewFace}
             className={workspace === 'circuit' ? 'fu-viewport-circuit' : undefined}
-            content={workspace === 'circuit' ? (
+            content={workspace === 'setup' ? <SetupsPanel study={study} setups={setups} loading={setupsLoading} error={setupsError} canSave={Object.keys(validation.errors).length === 0} saving={saving} onSave={(name) => void onSaveSetup(name)} onLoad={onLoadSetup} /> : workspace === 'results' ? <ComparePanel runs={runs} compareRuns={compareClient?.compareRuns} getTelemetry={compareClient?.getTelemetry ?? runClient.getTelemetry} log={log} /> : workspace === 'circuit' ? (
               <div className="fu-circuit-view">
                 <div className="fu-circuit-map-area">
                   <div className="fu-view-mode-toolbar" role="toolbar" aria-label="Circuit view mode">

@@ -471,3 +471,29 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - บั๊ก: ไม่มีการเปิดหรือปิด
 - ถัดไป: Work 318 แผนแถว "315": บันทึก/โหลด setup และ diff (`POST/GET
   /api/setups`), overlay เปรียบเทียบ run พร้อมค่าต่าง (`GET /api/compare`)
+
+### Work 318: บันทึก/โหลด/เทียบ setup, เปรียบเทียบ run พร้อมค่าต่างและกราฟซ้อน, Completed
+
+- ทำแล้ว: `ui/src/setups/` (`diff.ts` แถวความต่างของพารามิเตอร์และตัวกรองตาม study;
+  `SetupsPanel.tsx` `setups-panel` มี `setup-name`/`setup-save` (ถูกปิดเมื่อฟอร์มมี
+  error), `setup-item`/`setup-load`, `setup-diff-a`/`-b` และตาราง `setup-diff`),
+  `ui/src/results/` (`overlay.ts` path ซ้อนที่ใช้ช่วงร่วมกัน; `ComparePanel.tsx`
+  `compare-panel` มี `compare-select-<run_id>` (study เดียว 2..10 run), `compare-run`,
+  `compare-table` พร้อมค่าต่างและ `—` สำหรับ null, `compare-parameters`,
+  `compare-channel`/`compare-overlay`) `Shell` แสดง SetupsPanel ใน workspace Setup
+  (โหลดรายการเมื่อเข้าครั้งแรกและหลังบันทึกทุกครั้ง; การโหลดเติมทั้ง draft และ applied)
+  และ ComparePanel ใน workspace Results การทดสอบ Vitest ใหม่ 15 รายการ (รวม 82)
+- ผู้ทำ: Codex เขียน (`artifacts/codex318_task.md`, log
+  `.loop/codex/20261129-074306.log`) Claude เขียน spec รีวิว และแก้หลังรีวิว:
+  คอลัมน์ compare ใช้ติ๊กปัจจุบันแทน id ที่ถูกเปรียบเทียบ (เพิ่มการทดสอบ regression),
+  ตาราง changed-parameters ว่าง, คำขอเก่าล้างสถานะ loading, JSX แน่นเกินไป,
+  กฎ `.fu-num` ซ้ำ, การทดสอบการบันทึกไม่ได้ตรวจการโหลดใหม่
+- Gates: 1 PASS, 2 PASS เมื่อย้าย `ui/node_modules` ออก (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (build OK มีคำเตือนขนาด
+  chunk, `Tests 82 passed`) 5 ไม่ได้รัน
+- ปัญหา: ไม่มีใหม่ เครื่องมือ Bash ปฏิเสธ `$?` ในคำสั่ง ให้ใช้ `&& echo OK`
+- บั๊ก: ไม่มีการเปิดหรือปิด
+- ถัดไป: Work 319 แผนแถว "316": แผง sweep (`POST /api/sweeps`, poll
+  `GET /api/sweeps/{id}`) มี `sweep-start` และ `sweep-result` และ heatmap (2D)
+  หรือเส้น (1D) ของ metric หลัก อ่าน e2e spec ว่าใช้ `sweep-start`/`sweep-result`
+  อย่างไรก่อนเขียนงานให้ Codex

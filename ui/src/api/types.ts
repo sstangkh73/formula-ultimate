@@ -11,7 +11,15 @@ export interface RunRecord { run_id: string; study_id: string; status: RunStatus
 export interface RunSummary { run_id: string; study_id: string; status: RunStatus; [key: string]: unknown }
 export interface TelemetryChannel { unit: string; values: Array<number | null> }
 export interface Telemetry { time_s: number[]; channels: Record<string, TelemetryChannel>; downsampled?: boolean; source_point_count?: number }
-export interface CompareResult { metrics: Record<string, { unit: string; values: number[]; delta_from_first: number[] }> }
+export interface CompareResult {
+  metrics: Record<string, { unit: string; direction?: Direction; values: Array<number | null>; delta_from_first: Array<number | null> }>;
+  study_id?: string;
+  claim_level?: string;
+  primary_metric?: string;
+  run_ids?: string[];
+  statuses?: string[];
+  parameters?: Record<string, { unit: string; values: Array<number | null>; delta_from_first: Array<number | null> }>;
+}
 export interface Setup { setup_id?: string; name: string; study_id: string; parameters: Record<string, number>; [key: string]: unknown }
 export interface SweepRequest { study_id: string; base_parameters: Record<string, number>; axes: { name: string; values: number[] }[]; seed: number }
 export interface SweepResult { sweep_id?: string; status: string; metric: string; points: { parameters: Record<string, number>; run_id: string; status: RunStatus; metric_value: number | null }[]; [key: string]: unknown }

@@ -541,3 +541,31 @@ Open and resolved problem reports for workbench work. Format:
 - Bugs: none opened or closed.
 - Next: Work 318, plan row "315": setups save/load and diff (`POST/GET
   /api/setups`), run comparison overlay with deltas (`GET /api/compare`).
+
+### Work 318: setups save/load/diff, run comparison with deltas and overlay, Completed
+
+- Done: `ui/src/setups/` (`diff.ts` parameter diff rows and study filter;
+  `SetupsPanel.tsx` `setups-panel` with `setup-name`/`setup-save` (blocked
+  with form errors), `setup-item`/`setup-load`, `setup-diff-a`/`-b` and the
+  `setup-diff` table), `ui/src/results/` (`overlay.ts` shared-range overlay
+  paths; `ComparePanel.tsx` `compare-panel` with `compare-select-<run_id>`
+  (one study, 2..10 runs), `compare-run`, `compare-table` with deltas and `—`
+  for null, `compare-parameters`, `compare-channel`/`compare-overlay`).
+  `Shell` shows SetupsPanel in the Setup workspace (list loaded on first
+  entry and after each save; load fills draft and applied) and ComparePanel
+  in the Results workspace. 15 new Vitest tests (82 total).
+- Who: Codex wrote it (`artifacts/codex318_task.md`, log
+  `.loop/codex/20261129-074306.log`). Claude specified, reviewed and fixed
+  after review: compare columns followed the live ticks instead of the
+  compared ids (regression test added), empty changed-parameters table,
+  stale request clearing loading, dense JSX, duplicate `.fu-num` rule, save
+  test did not check the reload.
+- Gates: 1 PASS, 2 PASS with `ui/node_modules` parked (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (build OK with the
+  chunk-size warning, `Tests 82 passed`). 5 not run.
+- Problems: none new. Bash tool rejects `$?` in commands; use `&& echo OK`.
+- Bugs: none opened or closed.
+- Next: Work 319, plan row "316": sweep panel (`POST /api/sweeps`, poll
+  `GET /api/sweeps/{id}`) with `sweep-start` and `sweep-result`, and a
+  heatmap (2D) or line (1D) of the primary metric. Read the e2e spec for how
+  `sweep-start`/`sweep-result` are used before writing the Codex task.
