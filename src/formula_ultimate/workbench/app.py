@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import Body, FastAPI, HTTPException, Request
+from fastapi import Body, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 
 from formula_ultimate.workbench import CLAIM_LEVEL, WORKBENCH_VERSION
@@ -37,6 +37,9 @@ from formula_ultimate.workbench.studies import (
     ParameterValidationError,
     get_study,
     list_studies,
+)
+from formula_ultimate.workbench.vehicles import (
+    BuiltinVehicleError, GLB_MEDIA_TYPE, VehicleStore, VehicleValidationError,
 )
 
 
@@ -69,6 +72,7 @@ def create_app(
     setups = SetupStore(data_path)
     sweeps = SweepManager(data_path, runs)
     optimizations = OptimizationManager(data_path, runs)
+    vehicles = VehicleStore(data_path)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -82,6 +86,7 @@ def create_app(
     app.state.setups = setups
     app.state.sweeps = sweeps
     app.state.optimizations = optimizations
+    app.state.vehicles = vehicles
     app.state.assistant_client_factory = assistant_client_factory
     app.state.assistant_client_factories = assistant_client_factories
     app.state.assistant_http_client = assistant_http_client
@@ -122,11 +127,95 @@ def create_app(
             raise HTTPException(status_code=422, detail="study_id: must be a string")
         seed = _validate_seed(body.get("seed", 0))
         try:
-            return runs.submit(study_id, body.get("parameters"), seed)
+            get_study(study_id)
+            vehicle_id = body.get("vehicle_id")
+            vehicle = None
+            parameters = body.get("parameters")
+            if vehicle_id is not None:
+                if not isinstance(vehicle_id, str):
+                    raise HTTPException(status_code=422, detail="vehicle_id: must be a string")
+                try:
+                    vehicle = vehicles.get(vehicle_id)
+                except KeyError:
+                    raise HTTPException(status_code=404, detail=f"unknown vehicle: {vehicle_id}") from None
+                if vehicle["study_id"] != study_id:
+                    detail = (
+                        f"vehicle_id: vehicle {vehicle_id} is for study "
+                        f"{vehicle['study_id']}, not {study_id}"
+                    )
+                    raise HTTPException(status_code=422, detail=detail)
+                if parameters is None:
+                    parameters = {}
+                if isinstance(parameters, dict):
+                    parameters = {**vehicle["parameters"], **parameters}
+                return runs.submit(study_id, parameters, seed, vehicle=vehicle)
+            return runs.submit(study_id, parameters, seed)
         except KeyError:
             raise HTTPException(status_code=404, detail=f"unknown study: {study_id}") from None
         except ParameterValidationError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @app.get("/api/vehicles")
+    def list_vehicles() -> list[dict]:
+        return vehicles.list()
+
+    @app.get("/api/vehicles/{vehicle_id}")
+    def get_vehicle(vehicle_id: str) -> dict:
+        try:
+            return vehicles.get(vehicle_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail=f"unknown vehicle: {vehicle_id}") from None
+
+    @app.post("/api/vehicles", status_code=201)
+    def create_vehicle(body: dict = Body(...)) -> dict:
+        try:
+            return vehicles.create(body)
+        except (VehicleValidationError, ParameterValidationError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @app.get("/api/vehicles/{vehicle_id}/export")
+    def export_vehicle(vehicle_id: str) -> dict:
+        try:
+            return vehicles.export(vehicle_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail=f"unknown vehicle: {vehicle_id}") from None
+
+    @app.put("/api/vehicles/{vehicle_id}/model")
+    async def upload_vehicle_model_route(vehicle_id: str, request: Request) -> dict:
+        try:
+            return vehicles.set_model(vehicle_id, await request.body())
+        except KeyError:
+            raise HTTPException(status_code=404, detail=f"unknown vehicle: {vehicle_id}") from None
+        except BuiltinVehicleError:
+            raise HTTPException(
+                status_code=409,
+                detail=f"vehicle {vehicle_id} is built in; its model cannot be replaced",
+            ) from None
+        except VehicleValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @app.get("/api/vehicles/{vehicle_id}/model")
+    def get_vehicle_model(vehicle_id: str) -> Response:
+        try:
+            data = vehicles.get_model(vehicle_id)
+            return Response(content=data, media_type=GLB_MEDIA_TYPE)
+        except KeyError:
+            raise HTTPException(
+                status_code=404, detail=f"unknown vehicle or model: {vehicle_id}"
+            ) from None
+
+    @app.delete("/api/vehicles/{vehicle_id}", status_code=204)
+    def delete_vehicle(vehicle_id: str) -> Response:
+        try:
+            vehicles.delete(vehicle_id)
+        except KeyError:
+            raise HTTPException(status_code=404, detail=f"unknown vehicle: {vehicle_id}") from None
+        except BuiltinVehicleError:
+            raise HTTPException(
+                status_code=409,
+                detail=f"vehicle {vehicle_id} is built in; it cannot be deleted",
+            ) from None
+        return Response(status_code=204)
 
     @app.get("/api/runs")
     def list_runs() -> list[dict]:

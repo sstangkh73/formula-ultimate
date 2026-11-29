@@ -1002,3 +1002,34 @@ Open and resolved problem reports for workbench work. Format:
   mismatch, 404 for an unknown vehicle), the built-in `demo_vehicle` with a
   `.glb` made by a project script, assistant tools for the new routes. Split
   into store/API (340) and glb/tools (341) if large.
+
+### Work 340: vehicles API and demo car (plan row 8c), Completed
+
+- Done: new `workbench/vehicles.py` (`VehicleStore` under
+  `<data_dir>/vehicles/`, file and `.glb` validation, `vehicle_sha256`,
+  built-in `demo_vehicle`), new `workbench/demo_model.py` (procedural
+  9-mesh low-poly car `.glb`, 29 520 bytes, generated in memory) and
+  `scripts/make_demo_vehicle_glb.py`, the seven vehicle routes, `vehicle_id`
+  on runs (+ `replay.vehicle_id`/`vehicle_sha256`), seven vehicle assistant
+  tools, new `tests/test_workbench_vehicles_store.py` (18 tests). Not split:
+  everything fit in one item.
+- Who: Codex wrote the code and tests (`artifacts/codex340_task.md`, log
+  `.loop/codex/20261129-235218.log`) and the review fixes
+  (`artifacts/codex340_fix.md`, log `.loop/codex/20261130-000049.log`).
+  Claude found in review: bow-tie box faces in the `.glb`, a vehicle run
+  without a `parameters` key using study defaults, no locking, model re-hash
+  on every get, dense `;` code; Claude removed a duplicate hash body and a
+  redundant lookup and proved the geometry test fails on the old `_box`.
+- Gates: full verify exit 5: 1 PASS, 2 `Ran 1369 tests` `OK (skipped=11)`,
+  3 `Ran 45 tests` `OK` (whole vehicle and AI-tools suites pass), 4 build OK
+  `121 passed`, 5 `7 passed` / `2 failed` (both `vehicle.spec.ts`, row 8d).
+  `-RegressionOnly` rerun before commit.
+- Problems: Codex's sandbox left empty scratch dirs in `.tmp_test/` in the
+  repo root (deleted); its tests could not create temp dirs (`WinError 5`), so
+  Claude ran every test.
+- Bugs: none opened (review defects were uncommitted).
+- Next: Work 341, plan row 8d: vehicle UI in the Setup workspace. Read
+  `auto-loop-workbench/acceptance/e2e/vehicle.spec.ts` first. `GLTFLoader`
+  from the installed `three` (`three/examples/jsm/loaders/GLTFLoader.js`), no
+  new package. Selecting a vehicle selects `aero_lap_race` and fills the form;
+  runs send `vehicle_id`; track map for `aero_lap_race` runs.

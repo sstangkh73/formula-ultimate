@@ -133,17 +133,28 @@ class RunManager:
                 continue
             if record.get("status") in ACTIVE_STATUSES:
                 record = {**record, "status": "failed", "error": INTERRUPTED_ERROR}
+            record.setdefault("vehicle_id", None)
+            record.setdefault("vehicle_name", None)
             self._records[record["run_id"]] = record
 
     def _save(self, record: dict[str, Any]) -> None:
         _write_json(self.runs_dir / record["run_id"] / "run.json", record)
 
     # public API ----------------------------------------------------------
-    def submit(self, study_id: str, parameters: Mapping[str, Any] | None, seed: int) -> dict[str, Any]:
+    def submit(self, study_id: str, parameters: Mapping[str, Any] | None, seed: int, *, vehicle: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """Validate and queue a run. Raises ``KeyError`` or ``ParameterValidationError``."""
         study = get_study(study_id)
         resolved = resolve_parameters(study, parameters)
         run_id = uuid.uuid4().hex
+        replay = {
+            "seed": int(seed),
+            "model": study.model,
+            "model_version": study.model_version,
+            "workbench_version": WORKBENCH_VERSION,
+        }
+        if vehicle is not None:
+            replay["vehicle_id"] = vehicle["vehicle_id"]
+            replay["vehicle_sha256"] = vehicle["vehicle_sha256"]
         record = {
             "run_id": run_id,
             "study_id": study.study_id,
@@ -156,12 +167,9 @@ class RunManager:
             "metrics": {m.name: None for m in study.metrics},
             "primary_metric": study.primary_metric,
             "claim_level": study.claim_level,
-            "replay": {
-                "seed": int(seed),
-                "model": study.model,
-                "model_version": study.model_version,
-                "workbench_version": WORKBENCH_VERSION,
-            },
+            "replay": replay,
+            "vehicle_id": None if vehicle is None else vehicle["vehicle_id"],
+            "vehicle_name": None if vehicle is None else vehicle["name"],
             "residuals": {},
             "result_sha256": None,
             "error": None,
@@ -189,7 +197,7 @@ class RunManager:
                     for key in (
                         "run_id", "study_id", "title", "status", "outcome", "seed",
                         "primary_metric", "claim_level", "result_sha256", "error",
-                        "created_at", "finished_at",
+                        "created_at", "finished_at", "vehicle_id", "vehicle_name",
                     )
                 }
                 | {"primary_metric_value": r["metrics"].get(r["primary_metric"])}

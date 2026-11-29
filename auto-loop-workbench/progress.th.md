@@ -880,3 +880,31 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   `vehicle_id`/`vehicle_name` ในรัน (422 เมื่อ study ไม่ตรง, 404 เมื่อไม่รู้จักรถ),
   รถ `demo_vehicle` ในตัวพร้อม `.glb` ที่สร้างด้วยสคริปต์ของโปรเจกต์ และเครื่องมือ
   ผู้ช่วยสำหรับเส้นทางใหม่ ถ้างานใหญ่ให้แบ่งเป็น store/API (340) และ glb/tools (341)
+
+### Work 340: API ยานพาหนะและรถเดโม (แผนแถว 8c), Completed
+
+- ทำแล้ว: ไฟล์ใหม่ `workbench/vehicles.py` (`VehicleStore` ใต้
+  `<data_dir>/vehicles/`, ตรวจไฟล์รถและ `.glb`, `vehicle_sha256`, รถ `demo_vehicle`
+  ในตัว), ไฟล์ใหม่ `workbench/demo_model.py` (`.glb` รถ low-poly 9 mesh สร้างด้วยโปรแกรม
+  29 520 ไบต์ สร้างในหน่วยความจำ) และ `scripts/make_demo_vehicle_glb.py`, route ยานพาหนะ
+  เจ็ด route, `vehicle_id` ในรัน (+ `replay.vehicle_id`/`vehicle_sha256`), เครื่องมือผู้ช่วย
+  สำหรับยานพาหนะเจ็ดตัว, ไฟล์ใหม่ `tests/test_workbench_vehicles_store.py` (18 เทสต์)
+  ไม่ได้แบ่งงาน: ทั้งหมดพอดีในรายการเดียว
+- ใครทำ: Codex เขียนโค้ดและเทสต์ (`artifacts/codex340_task.md`, log
+  `.loop/codex/20261129-235218.log`) และการแก้หลังรีวิว (`artifacts/codex340_fix.md`,
+  log `.loop/codex/20261130-000049.log`) Claude พบจากการรีวิว: หน้ากล่องใน `.glb`
+  เป็นรูปโบว์ไท, รันที่มีรถแต่ไม่มีคีย์ `parameters` ใช้ค่าเริ่มต้นของ study, ไม่มี lock,
+  hash โมเดลใหม่ทุกครั้งที่ get, โค้ดอัดแน่นด้วย `;`; Claude ลบเนื้อฟังก์ชัน hash ที่ซ้ำ
+  และการค้นหาที่ไม่จำเป็น และพิสูจน์ว่าเทสต์เรขาคณิตล้มกับ `_box` เดิม
+- Gate: verify เต็ม exit 5: 1 PASS, 2 `Ran 1369 tests` `OK (skipped=11)`,
+  3 `Ran 45 tests` `OK` (ชุดยานพาหนะและ AI-tools ผ่านทั้งหมด), 4 build OK
+  `121 passed`, 5 `7 passed` / `2 failed` (ทั้งคู่ `vehicle.spec.ts` แถว 8d)
+  รัน `-RegressionOnly` อีกครั้งก่อน commit
+- ปัญหา: sandbox ของ Codex ทิ้งโฟลเดอร์ว่างไว้ใน `.tmp_test/` ที่ราก repo (ลบแล้ว);
+  เทสต์ของมันสร้าง temp dir ไม่ได้ (`WinError 5`) Claude จึงรันทุกเทสต์เอง
+- บั๊ก: ไม่ได้เปิด (ข้อบกพร่องจากการรีวิวยังไม่ถูก commit)
+- ถัดไป: Work 341 แผนแถว 8d: UI ยานพาหนะใน Setup workspace อ่าน
+  `auto-loop-workbench/acceptance/e2e/vehicle.spec.ts` ก่อน ใช้ `GLTFLoader` จาก `three`
+  ที่ติดตั้งแล้ว (`three/examples/jsm/loaders/GLTFLoader.js`) ไม่เพิ่ม package
+  การเลือกรถจะเลือก `aero_lap_race` และเติมฟอร์ม; รันส่ง `vehicle_id`; แผนที่สนามสำหรับรัน
+  `aero_lap_race`

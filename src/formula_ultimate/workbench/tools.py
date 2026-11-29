@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import base64
+import hashlib
 import math
 from typing import Any, Callable
 
@@ -10,6 +12,7 @@ from fastapi import HTTPException
 from fastapi.routing import APIRoute
 
 from formula_ultimate.workbench import CLAIM_LEVEL
+from formula_ultimate.workbench.vehicles import BuiltinVehicleError, VehicleValidationError
 
 
 @dataclass(frozen=True)
@@ -110,6 +113,53 @@ def _cost_optimization(arguments: dict) -> int:
     return budget if isinstance(budget, int) and not isinstance(budget, bool) else 0
 
 
+def _delete_vehicle(ctx: ToolContext, arguments: dict) -> dict:
+    vehicle_id = arguments["vehicle_id"]
+    try:
+        ctx.app.state.vehicles.delete(vehicle_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f"unknown vehicle: {vehicle_id}") from None
+    except BuiltinVehicleError:
+        raise HTTPException(
+            status_code=409,
+            detail=f"vehicle {vehicle_id} is built in; it cannot be deleted",
+        ) from None
+    return {"deleted": vehicle_id}
+
+
+def _vehicle_model_info(ctx: ToolContext, arguments: dict) -> dict:
+    vehicle_id = arguments["vehicle_id"]
+    try:
+        data = ctx.app.state.vehicles.get_model(vehicle_id)
+    except KeyError:
+        raise HTTPException(
+            status_code=404, detail=f"unknown vehicle or model: {vehicle_id}"
+        ) from None
+    return {"vehicle_id": vehicle_id, "media_type": "model/gltf-binary", "size_bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+
+
+def _upload_vehicle_model(ctx: ToolContext, arguments: dict) -> dict:
+    vehicle_id = arguments["vehicle_id"]
+    encoded = arguments["glb_base64"]
+    if not isinstance(encoded, str):
+        raise ValueError("glb_base64: must be a base64 string")
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except (ValueError, TypeError):
+        raise ValueError("glb_base64: not valid base64") from None
+    try:
+        return ctx.app.state.vehicles.set_model(vehicle_id, data)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f"unknown vehicle: {vehicle_id}") from None
+    except BuiltinVehicleError:
+        raise HTTPException(
+            status_code=409,
+            detail=f"vehicle {vehicle_id} is built in; its model cannot be replaced",
+        ) from None
+    except VehicleValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
 def build_tools(app: Any) -> list[Tool]:
     study = {"study_id": _string("study identifier")}
     tools = [
@@ -117,7 +167,7 @@ def build_tools(app: Any) -> list[Tool]:
         Tool("get_study", "Get one study and its parameters.", _schema(study, ["study_id"]), ("GET /api/studies/{study_id}",), _handler("GET /api/studies/{study_id}", path=("study_id",))),
         Tool("list_circuits", "List circuits.", _schema({}), ("GET /api/circuits",), _handler("GET /api/circuits")),
         Tool("list_corridors", "List corridors.", _schema({}), ("GET /api/corridors",), _handler("GET /api/corridors")),
-        Tool("start_run", "Start one reduced-order study run.", _schema({**study, "parameters": {"type": "object"}, "seed": {"type": "integer"}}, ["study_id"]), ("POST /api/runs",), _handler("POST /api/runs", body=True), lambda _a: 1),
+        Tool("start_run", "Start one reduced-order study run.", _schema({**study, "parameters": {"type": "object"}, "seed": {"type": "integer"}, "vehicle_id": _string("optional vehicle identifier; its parameters are the base")}, ["study_id"]), ("POST /api/runs",), _handler("POST /api/runs", body=True), lambda _a: 1),
         Tool("get_run", "Get a run record.", _schema({"run_id": _string("run identifier")}, ["run_id"]), ("GET /api/runs/{run_id}",), _handler("GET /api/runs/{run_id}", path=("run_id",))),
         Tool("wait_for_run", "Wait for a run to finish.", _schema({"run_id": _string("run identifier"), "timeout_s": {"type": "number"}}, ["run_id"]), ("GET /api/runs/{run_id}",), _wait),
         Tool("list_runs", "List run records.", _schema({}), ("GET /api/runs",), _handler("GET /api/runs")),
@@ -133,6 +183,13 @@ def build_tools(app: Any) -> list[Tool]:
         Tool("get_optimization", "Get an optimization record.", _schema({"optimization_id": _string("optimization identifier")}, ["optimization_id"]), ("GET /api/optimizations/{optimization_id}",), _handler("GET /api/optimizations/{optimization_id}", path=("optimization_id",))),
         Tool("list_optimizations", "List optimizations.", _schema({}), ("GET /api/optimizations",), _handler("GET /api/optimizations")),
         Tool("explain_run", "Explain a completed run through the existing assistant endpoint.", _schema({"run_id": _string("run identifier")}, ["run_id"]), ("POST /api/assistant/explain",), _handler("POST /api/assistant/explain", body=True)),
+        Tool("list_vehicles", "List vehicle records.", _schema({}), ("GET /api/vehicles",), _handler("GET /api/vehicles")),
+        Tool("get_vehicle", "Get one vehicle record.", _schema({"vehicle_id": _string("vehicle identifier")}, ["vehicle_id"]), ("GET /api/vehicles/{vehicle_id}",), _handler("GET /api/vehicles/{vehicle_id}", path=("vehicle_id",))),
+        Tool("import_vehicle", "Import a vehicle file.", _schema({"format": _string("vehicle file format"), "format_version": {"type": "integer"}, "name": _string("vehicle name"), "description": _string("description"), "study_id": _string("study identifier"), "parameters": {"type": "object"}}, ["format", "format_version", "name", "study_id"]), ("POST /api/vehicles",), _handler("POST /api/vehicles", body=True)),
+        Tool("export_vehicle", "Export a vehicle file.", _schema({"vehicle_id": _string("vehicle identifier")}, ["vehicle_id"]), ("GET /api/vehicles/{vehicle_id}/export",), _handler("GET /api/vehicles/{vehicle_id}/export", path=("vehicle_id",))),
+        Tool("delete_vehicle", "Delete a user vehicle.", _schema({"vehicle_id": _string("vehicle identifier")}, ["vehicle_id"]), ("DELETE /api/vehicles/{vehicle_id}",), _delete_vehicle),
+        Tool("get_vehicle_model_info", "Get vehicle model metadata without raw bytes.", _schema({"vehicle_id": _string("vehicle identifier")}, ["vehicle_id"]), ("GET /api/vehicles/{vehicle_id}/model",), _vehicle_model_info),
+        Tool("upload_vehicle_model", "Upload a base64 encoded vehicle GLB model.", _schema({"vehicle_id": _string("vehicle identifier"), "glb_base64": _string("base64 GLB bytes")}, ["vehicle_id", "glb_base64"]), ("PUT /api/vehicles/{vehicle_id}/model",), _upload_vehicle_model),
     ]
     for tool in tools:
         for api in tool.api:
