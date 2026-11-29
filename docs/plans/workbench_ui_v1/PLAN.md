@@ -172,6 +172,28 @@ as a user, so its results carry the same claim badge.
 |---|---|
 | 319 | `scripts/run_workbench.ps1` (build and start in one command), demo setups, workbench user guide (English and Thai), screenshots under `artifacts/` |
 
+### Phase 8: loadable vehicle models with downforce and fuel (owner amendment, Work 337, 2026-11-29)
+
+The workbench is a platform: a user loads a ready-made car and experiments
+with it (less downforce, more fuel, and so on), and a demo car ships with the
+app. It is not a way to present or continue the project's research. The
+contract is in `auto-loop-workbench/GOAL.md`, section "Vehicle models";
+acceptance is `acceptance/test_workbench_vehicles.py` (Gate 3) and
+`acceptance/e2e/vehicle.spec.ts` (Gate 5).
+
+| Row | Item | Done when |
+|---|---|---|
+| 8a | **New Level-0 model** `src/formula_ultimate/physics/aero_lap.py`: synthetic closed circuit of straights and constant-radius corners (its x/y path closes within 1 m), `corner_speed_limit_mps`, `power_limited_top_speed_mps`, forward/backward speed passes with downforce, drag, rolling resistance and one friction coefficient, fuel in litres with mass that falls as fuel burns, `fuel_exhausted` outcome, per-lap energy residual. Numpy or the standard library only. Existing models unchanged. | unit tests in `tests/` for every law (closed forms, residual, fuel exhaustion, determinism, circuit closure) and the physics part of the vehicle acceptance suite pass |
+| 8b | **Study `aero_lap_race`**: registry entry with the parameters, units and metrics from the goal, executor mapping, telemetry channels including `x_m`/`y_m`. | study and run checks of the vehicle acceptance suite pass; existing suites green |
+| 8c | **Vehicles API and demo car**: vehicle store under `<data_dir>/vehicles/`, the endpoints from the goal, `vehicle_id` on runs, the built-in `demo_vehicle` with synthetic generic values, and its `.glb` made by a project script from original geometry (a simple low-poly car body with four wheels; no downloaded model). New routes get assistant tools so the route-coverage test passes. | the whole vehicle acceptance suite and the AI tools suite pass |
+| 8d | **Vehicle UI** in the Setup workspace: vehicle picker, name, 3D view of the `.glb` with three.js `GLTFLoader` from the already installed `three` package (no new package), import of a `.json`, upload of a `.glb`, export, and selecting a vehicle loads it into the `aero_lap_race` parameter form. The track map also shows `aero_lap_race` runs. | Vitest tests pass; `vehicle.spec.ts` and all earlier e2e specs pass |
+| 8e | **Guide**: a "Bring your own car" section in `docs/workbench/USER_GUIDE.md` and `.th.md`: the vehicle file format, the 3D model rule (display only), a walk-through with the demo car (less downforce, more fuel, compare two runs), and what Level-0 and synthetic mean here. | hand-in suite still passes; both guides updated |
+
+Rules for Phase 8: the 3D model never changes a result. Vehicle values are
+synthetic and generic: no real car, team or brand names and no measured data.
+Litres are the one non-SI input, converted with stated constants. Every
+vehicle result carries the Level-0 claim label.
+
 The loop may split an item into more numbered items. It must not reorder
 phases unless a later item blocks an earlier one, and it records why.
 
@@ -189,7 +211,9 @@ phases unless a later item blocks an earlier one, and it records why.
 
 ## 7. Non-goals
 
-- No change to physics models or to research goal v2.
+- No change to physics models or to research goal v2. The one addition is
+  the new `aero_lap` model of Phase 8 (owner amendment, Work 337); existing
+  models stay unchanged.
 - No claim of physical validation. The UI says "Level-0" on every result.
 - No cloud hosting, accounts or multi-user features.
 - No real-circuit lap simulation until licensed centreline data with

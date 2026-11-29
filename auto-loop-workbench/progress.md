@@ -931,3 +931,21 @@ Open and resolved problem reports for workbench work. Format:
   documented demo data dir, or a seeded script under `scripts/`) and
   screenshots under `artifacts/`, then confirm `verify.ps1` exits 0 on the
   clean committed tree.
+
+## Owner session: Works 333-337 (2026-11-29)
+
+- Work 333 (`d3e6897`): `scripts/run_workbench.ps1 -App` opens an Edge app
+  window; `scripts/install_workbench_shortcut.ps1` makes a Desktop icon.
+- Works 334-335 came from another owner session (in-app API keys, custom
+  base-URL providers).
+- Work 336 (`6eb994a`): problem report 336, the viewport corner icon covered
+  the view; fixed, with the Gate 5 spec `viewport-layout.spec.ts`.
+- Work 337: owner amendment, plan Phase 8 (rows 8a-8e) and GOAL section
+  "Vehicle models": loadable vehicles (JSON file + optional `.glb`), a demo
+  car, the new Level-0 `aero_lap` model with downforce and fuel in litres,
+  study `aero_lap_race`, the vehicles API and the Setup-workspace vehicle UI.
+  New protected acceptance: `acceptance/test_workbench_vehicles.py` (22 tests,
+  all failing until built) and `acceptance/e2e/vehicle.spec.ts` (2 tests).
+- Next for the loop: Phase 8 in row order 8a, 8b, 8c, 8d, 8e. Codex writes
+  the code, Claude reviews. The 3D model is display only; vehicle values stay
+  synthetic and generic. Still open from row 319: demo setups and screenshots.

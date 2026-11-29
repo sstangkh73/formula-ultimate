@@ -12,8 +12,9 @@ CAD-style browser UI, not through the CLI. The detailed plan, its work items
 and their order are in `docs/plans/workbench_ui_v1/PLAN.md`. Follow it.
 
 Physics stays in the existing models. The workbench wraps them; it does not
-re-implement or change them. Every result remains a Level-0 result and must
-say so.
+re-implement or change them. The one exception is the new `aero_lap` model
+added by the owner in Work 337 (section "Vehicle models"). Every result
+remains a Level-0 result and must say so.
 
 ## Done means
 
@@ -91,6 +92,117 @@ guide covers the start script, every workspace (Setup, Circuit, Simulate,
 Results, AI Tune), the Level-0 meaning, and the assistant settings
 (`FU_ASSISTANT_PROVIDER`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
 `GEMINI_API_KEY`, `FU_ASSISTANT_BASE_URL`, `openai_compatible`).
+
+## Vehicle models (Gates 3 and 5, added by Work 337)
+
+Owner amendment, 2026-11-29: the workbench is a platform. A user loads a
+ready-made car (a vehicle file plus an optional 3D model) and experiments
+with it, for example less downforce or more fuel. A demo car ships with the
+app. Plan Phase 8. Tested by `acceptance/test_workbench_vehicles.py` and
+`acceptance/e2e/vehicle.spec.ts`.
+
+This amendment allows one **new** physics model file,
+`src/formula_ultimate/physics/aero_lap.py`. The existing models stay
+unchanged. Every physical law in it gets unit tests in `tests/`.
+
+### Physics: `formula_ultimate.physics.aero_lap` (Level-0)
+
+A quasi-steady point-mass lap model on a synthetic closed circuit made of
+straight and constant-radius segments. SI units, `g = 9.80665 m/s^2`.
+Downforce `F_z = 0.5 rho ClA v^2`, drag `F_d = 0.5 rho CdA v^2`, rolling
+resistance `F_r = Crr (m g + F_z)`, tyre grip `mu (m g + F_z)` (one friction
+coefficient for cornering, driving and braking; no combined slip).
+
+Public functions (keyword-only arguments, floats):
+
+- `corner_speed_limit_mps(*, mass_kg, friction_coefficient, downforce_area_m2, air_density_kg_per_m3, radius_m, gravity_mps2=9.80665)`:
+  the speed where `m v^2 / r = mu (m g + 0.5 rho ClA v^2)`, that is
+  `v^2 = mu m g r / (m - 0.5 mu rho ClA r)`. Returns `math.inf` when the
+  denominator is zero or negative. `ClA = 0` gives `sqrt(mu g r)`.
+- `power_limited_top_speed_mps(*, mass_kg, power_w, drag_area_m2, downforce_area_m2, rolling_resistance_coefficient, air_density_kg_per_m3, gravity_mps2=9.80665)`:
+  the positive root of `P = (F_d + F_r) v`.
+
+Lap solution: discretise the circuit with step `distance_step_m`; the speed
+at each point is the minimum of the corner limit, the power and traction
+limited forward pass, `m a = min(P / v, mu (m g + F_z)) - F_d - F_r`, and
+the braking backward pass, `m a = -(mu (m g + F_z) + F_d + F_r)`. Fuel:
+the positive tractive work divided by `engine_efficiency` is fuel energy;
+litres used = energy / `fuel_energy_density_j_per_l`; vehicle mass =
+`dry_mass_kg + fuel litres x fuel_density_kg_per_l` and is updated at least
+once per lap. When the fuel reaches zero before the last lap ends, the race
+stops there with outcome `fuel_exhausted` (a valid result, never hidden);
+otherwise the outcome is `finished`. Each lap reports the energy residual
+`W_tractive - W_drag - W_rolling - W_brake - delta KE`, which must stay
+within rounding.
+
+### Study `aero_lap_race`
+
+Added to `GET /api/studies` with a `claim_level` containing `Level-0` and
+the word `synthetic`. Parameters (name, unit): `dry_mass_kg` (kg),
+`drag_area_m2` (m^2), `downforce_area_m2` (m^2), `tyre_friction_coefficient`
+(1), `maximum_power_w` (W), `rolling_resistance_coefficient` (1),
+`engine_efficiency` (1), `fuel_load_l` (L), `fuel_energy_density_j_per_l`
+(J/L), `fuel_density_kg_per_l` (kg/L), `race_laps` (1),
+`air_density_kg_per_m3` (kg/m^3), `distance_step_m` (m). `fuel_load_l`
+bounds include 1 to 200 L; `downforce_area_m2` bounds include 0.
+Litres are the one non-SI input; the description states 1 L = 0.001 m^3.
+
+Metrics: `race_time_s` (primary, minimize; null when the fuel ran out),
+`laps_completed` (maximize), `first_lap_time_s` (minimize),
+`best_lap_time_s` (minimize), `fuel_used_l` (minimize), `fuel_remaining_l`
+(maximize), `maximum_speed_mps` (maximize), `minimum_corner_speed_mps`
+(maximize), `maximum_abs_energy_residual_j` (minimize). Run `outcome` is
+`finished` or `fuel_exhausted`.
+
+Telemetry channels: `distance_m`, `speed_mps`, `x_m`, `y_m`, `downforce_n`,
+`fuel_remaining_l`, `lap`. `x_m`/`y_m` trace the circuit, so the track map
+works for this study.
+
+### Vehicle file and demo vehicle
+
+A vehicle file is JSON:
+
+```json
+{"format": "formula-ultimate-vehicle", "format_version": 1,
+ "name": "...", "description": "...", "study_id": "aero_lap_race",
+ "parameters": {"dry_mass_kg": 750.0, "...": 0.0}}
+```
+
+Missing parameters take the study defaults; parameters are validated like
+runs. The built-in demo vehicle has `vehicle_id` `demo_vehicle`, a name
+containing `Demo`, synthetic generic values (no real car, no real brand) and
+a 3D model. With its own parameters it finishes its race with fuel left;
+its fuel use per lap is between 1 and 30 L. Its 3D model is original
+geometry made by a project script (no downloaded model), valid binary glTF
+2.0, at most 2 MB.
+
+### Vehicles API
+
+| Endpoint | Contract |
+|---|---|
+| `GET /api/vehicles` | list of vehicle records; contains `demo_vehicle`. Record: `vehicle_id`, `name`, `description`, `study_id`, `parameters` (resolved, every study parameter), `builtin` (bool), `has_model` (bool), `claim_level` (contains `Level-0`), `vehicle_sha256` (64 hex). |
+| `GET /api/vehicles/{id}` | one record; unknown → 404 |
+| `POST /api/vehicles` | body = a vehicle file → 201 with the record (`builtin` false). 422 with the field name in `detail` for a wrong `format`, `format_version` other than 1, empty or longer than 200 characters `name`, `study_id` other than `aero_lap_race`, unknown parameter, non-number or out-of-bounds value. Persisted: a new app on the same `data_dir` lists it. |
+| `GET /api/vehicles/{id}/export` | the vehicle file (format, format_version, name, description, study_id, parameters); posting it back creates a vehicle with equal parameters |
+| `PUT /api/vehicles/{id}/model` | raw `.glb` body. Valid when it starts with `glTF`, version 2, the header length equals the body length and the first chunk is JSON; at most 25 MiB. Valid → 200 with `has_model` true. Invalid → 422 whose `detail` contains `glb`. Built-in vehicle → 409. Unknown → 404. Persisted. |
+| `GET /api/vehicles/{id}/model` | the stored `.glb` with media type `model/gltf-binary`; none → 404 |
+| `DELETE /api/vehicles/{id}` | 204; built-in → 409; unknown → 404 |
+| `POST /api/runs` with `vehicle_id` | the vehicle's parameters are the base, `parameters` overrides them. `study_id` must equal the vehicle's study (422 naming `vehicle_id` otherwise); unknown vehicle → 404. The run record has `vehicle_id` and `vehicle_name`; runs without a vehicle have both null. |
+
+The assistant tool registry covers the new routes like every other route.
+
+### Vehicle UI (Gate 5, `acceptance/e2e/vehicle.spec.ts`)
+
+In the Setup workspace: `vehicle-select` (a `<select>` whose option values
+are vehicle ids, including `demo_vehicle`), `vehicle-name` (name of the
+selected vehicle), `vehicle-3d` (a canvas in the viewport that renders the
+selected vehicle's 3D model, or a simple placeholder when it has none),
+`vehicle-import-file` (file input for a vehicle `.json`; the imported
+vehicle becomes selected), `vehicle-model-file` (file input for a `.glb`
+for the selected vehicle), `vehicle-export` (downloads the selected vehicle
+as a `.json` file). Selecting a vehicle selects study `aero_lap_race`; the
+parameter form then shows the vehicle's values and a run sends its
+`vehicle_id`. `track-map` is shown for `aero_lap_race` runs too.
 
 ## UI contract (Gates 4 and 5)
 

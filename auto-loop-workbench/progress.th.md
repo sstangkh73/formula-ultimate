@@ -816,3 +816,21 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - ถัดไป: ส่วนที่เหลือของแผนแถว 319: demo setups (เช่น บันทึกผ่าน API ลง demo data
   dir ที่มีเอกสาร หรือสคริปต์มี seed ใต้ `scripts/`) และภาพหน้าจอใต้ `artifacts/`
   แล้วยืนยันว่า `verify.ps1` ออกด้วย 0 บน tree ที่ commit แล้วและสะอาด
+
+## Owner session: Work 333-337 (2026-11-29)
+
+- Work 333 (`d3e6897`): `scripts/run_workbench.ps1 -App` เปิดหน้าต่างแอปของ Edge;
+  `scripts/install_workbench_shortcut.ps1` สร้างไอคอนบน Desktop
+- Work 334-335 มาจาก owner session อื่น (ใส่ API key ในแอป, provider แบบกำหนด
+  base URL เอง)
+- Work 336 (`6eb994a`): รายงานปัญหา 336 ไอคอนมุม viewport บังหน้าจอ แก้แล้ว พร้อม
+  spec Gate 5 `viewport-layout.spec.ts`
+- Work 337: แผนเพิ่มของเจ้าของ แผน Phase 8 (แถว 8a-8e) และหัวข้อ GOAL "Vehicle
+  models": รถที่โหลดได้ (ไฟล์ JSON + `.glb` ที่ไม่บังคับ), รถเดโม, แบบจำลอง Level-0
+  `aero_lap` ใหม่ที่มีแรงกดและน้ำมันเป็นลิตร, study `aero_lap_race`, vehicles API และ
+  UI รถใน workspace Setup acceptance ใหม่ที่ป้องกันการแก้:
+  `acceptance/test_workbench_vehicles.py` (22 ข้อ ล้มเหลวทั้งหมดจนกว่าจะสร้าง) และ
+  `acceptance/e2e/vehicle.spec.ts` (2 ข้อ)
+- ถัดไปสำหรับ loop: Phase 8 ตามลำดับแถว 8a, 8b, 8c, 8d, 8e Codex เขียนโค้ด Claude
+  ตรวจ โมเดล 3D ใช้แสดงผลเท่านั้น ค่าของรถเป็นค่าสังเคราะห์ทั่วไป ยังค้างจากแถว 319:
+  demo setups และภาพหน้าจอ

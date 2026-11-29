@@ -10,7 +10,8 @@
 ต้องเข้าถึงได้ด้วยการคลิกใน UI บนเบราว์เซอร์แบบโปรแกรม CAD ไม่ใช่ผ่าน CLI แผนละเอียด work item และลำดับ
 อยู่ใน `docs/plans/workbench_ui_v1/PLAN.md` ให้ทำตามนั้น
 
-ฟิสิกส์ยังอยู่ในโมเดลเดิม Workbench ครอบโมเดลเหล่านั้น ไม่เขียนใหม่และไม่แก้ ผลทุกชิ้นยังเป็นผล Level-0
+ฟิสิกส์ยังอยู่ในโมเดลเดิม Workbench ครอบโมเดลเหล่านั้น ไม่เขียนใหม่และไม่แก้ ข้อยกเว้นเดียวคือ
+แบบจำลอง `aero_lap` ใหม่ที่เจ้าของเพิ่มใน Work 337 (หัวข้อ "Vehicle models") ผลทุกชิ้นยังเป็นผล Level-0
 และต้องบอกเช่นนั้น
 
 ## "เสร็จ" หมายถึง
@@ -81,6 +82,108 @@ provider `fake` ทำงานแบบ deterministic และ offline แล�
 ทุก workspace (Setup, Circuit, Simulate, Results, AI Tune), ความหมายของ Level-0 และการตั้งค่า assistant
 (`FU_ASSISTANT_PROVIDER`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `FU_ASSISTANT_BASE_URL`,
 `openai_compatible`)
+
+## Vehicle models: โมเดลรถ (Gate 3 และ 5, เพิ่มโดย Work 337)
+
+แผนเพิ่มของเจ้าของ 2026-11-29: workbench เป็นแพลตฟอร์ม ผู้ใช้โหลดรถสำเร็จรูป (ไฟล์รถและ
+โมเดล 3D ที่ไม่บังคับ) แล้วทดลองกับมัน เช่น ลดแรงกดหรือเพิ่มน้ำมัน มีรถเดโมแถมมากับแอป
+ดูแผน Phase 8 ทดสอบโดย `acceptance/test_workbench_vehicles.py` และ
+`acceptance/e2e/vehicle.spec.ts`
+
+แผนเพิ่มนี้อนุญาตไฟล์แบบจำลองฟิสิกส์**ใหม่**หนึ่งไฟล์ คือ
+`src/formula_ultimate/physics/aero_lap.py` แบบจำลองเดิมไม่เปลี่ยน ทุกกฎทางฟิสิกส์
+ในไฟล์นี้ต้องมี unit test ใน `tests/`
+
+### ฟิสิกส์: `formula_ultimate.physics.aero_lap` (Level-0)
+
+แบบจำลองรอบสนามแบบจุดมวลกึ่งคงตัว (quasi-steady point-mass) บนสนามปิดสังเคราะห์ที่
+ประกอบด้วยทางตรงและโค้งรัศมีคงที่ หน่วย SI, `g = 9.80665 m/s^2` แรงกด
+`F_z = 0.5 rho ClA v^2` แรงต้านอากาศ `F_d = 0.5 rho CdA v^2` แรงต้านการหมุน
+`F_r = Crr (m g + F_z)` การยึดเกาะของยาง `mu (m g + F_z)` (สัมประสิทธิ์แรงเสียดทาน
+เดียวสำหรับเข้าโค้ง ขับ และเบรก ไม่มี combined slip)
+
+ฟังก์ชันสาธารณะ (อาร์กิวเมนต์แบบ keyword-only เป็น float):
+
+- `corner_speed_limit_mps(*, mass_kg, friction_coefficient, downforce_area_m2, air_density_kg_per_m3, radius_m, gravity_mps2=9.80665)`:
+  ความเร็วที่ `m v^2 / r = mu (m g + 0.5 rho ClA v^2)` คือ
+  `v^2 = mu m g r / (m - 0.5 mu rho ClA r)` คืนค่า `math.inf` เมื่อตัวส่วนเป็นศูนย์
+  หรือติดลบ `ClA = 0` ได้ `sqrt(mu g r)`
+- `power_limited_top_speed_mps(*, mass_kg, power_w, drag_area_m2, downforce_area_m2, rolling_resistance_coefficient, air_density_kg_per_m3, gravity_mps2=9.80665)`:
+  รากบวกของ `P = (F_d + F_r) v`
+
+การหาคำตอบรอบสนาม: แบ่งสนามด้วยช่วง `distance_step_m` ความเร็วที่แต่ละจุดคือค่าต่ำสุดของ
+ขีดจำกัดโค้ง, การคำนวณไปข้างหน้าที่จำกัดด้วยกำลังและแรงยึดเกาะ
+`m a = min(P / v, mu (m g + F_z)) - F_d - F_r` และการคำนวณเบรกย้อนกลับ
+`m a = -(mu (m g + F_z) + F_d + F_r)` น้ำมัน: งานขับเคลื่อนเชิงบวกหารด้วย
+`engine_efficiency` คือพลังงานจากน้ำมัน ลิตรที่ใช้ = พลังงาน /
+`fuel_energy_density_j_per_l` มวลรถ = `dry_mass_kg + ลิตรน้ำมัน x fuel_density_kg_per_l`
+และอัปเดตอย่างน้อยรอบละครั้ง เมื่อน้ำมันหมดก่อนจบรอบสุดท้าย การแข่งหยุดตรงนั้นด้วย
+outcome `fuel_exhausted` (เป็นผลที่ถูกต้อง ไม่ซ่อน) ไม่เช่นนั้น outcome คือ `finished`
+แต่ละรอบรายงาน energy residual
+`W_tractive - W_drag - W_rolling - W_brake - delta KE` ซึ่งต้องอยู่ในระดับ rounding
+
+### Study `aero_lap_race`
+
+เพิ่มใน `GET /api/studies` โดย `claim_level` มีคำว่า `Level-0` และ `synthetic`
+พารามิเตอร์ (ชื่อ, หน่วย): `dry_mass_kg` (kg), `drag_area_m2` (m^2),
+`downforce_area_m2` (m^2), `tyre_friction_coefficient` (1), `maximum_power_w` (W),
+`rolling_resistance_coefficient` (1), `engine_efficiency` (1), `fuel_load_l` (L),
+`fuel_energy_density_j_per_l` (J/L), `fuel_density_kg_per_l` (kg/L),
+`race_laps` (1), `air_density_kg_per_m3` (kg/m^3), `distance_step_m` (m)
+ขอบเขตของ `fuel_load_l` ครอบคลุม 1 ถึง 200 L และขอบเขตของ `downforce_area_m2`
+ครอบคลุม 0 ลิตรเป็นอินพุตเดียวที่ไม่ใช่ SI คำอธิบายระบุว่า 1 L = 0.001 m^3
+
+Metric: `race_time_s` (หลัก, minimize; เป็น null เมื่อน้ำมันหมด), `laps_completed`
+(maximize), `first_lap_time_s` (minimize), `best_lap_time_s` (minimize),
+`fuel_used_l` (minimize), `fuel_remaining_l` (maximize), `maximum_speed_mps`
+(maximize), `minimum_corner_speed_mps` (maximize),
+`maximum_abs_energy_residual_j` (minimize) `outcome` ของรันคือ `finished` หรือ
+`fuel_exhausted`
+
+ช่อง telemetry: `distance_m`, `speed_mps`, `x_m`, `y_m`, `downforce_n`,
+`fuel_remaining_l`, `lap` โดย `x_m`/`y_m` วาดเส้นสนาม แผนที่สนามจึงใช้กับ study นี้ได้
+
+### ไฟล์รถและรถเดโม
+
+ไฟล์รถเป็น JSON:
+
+```json
+{"format": "formula-ultimate-vehicle", "format_version": 1,
+ "name": "...", "description": "...", "study_id": "aero_lap_race",
+ "parameters": {"dry_mass_kg": 750.0, "...": 0.0}}
+```
+
+พารามิเตอร์ที่ไม่ระบุใช้ค่าเริ่มต้นของ study และตรวจความถูกต้องแบบเดียวกับการรัน รถเดโม
+ในตัวมี `vehicle_id` เป็น `demo_vehicle` ชื่อมีคำว่า `Demo` ค่าสังเคราะห์ทั่วไป (ไม่ใช่รถ
+จริง ไม่มีแบรนด์จริง) และมีโมเดล 3D ด้วยพารามิเตอร์ของมันเอง รถเดโมจบการแข่งโดยยังมี
+น้ำมันเหลือ และใช้น้ำมันต่อรอบระหว่าง 1 ถึง 30 L โมเดล 3D เป็นรูปทรงต้นฉบับที่สร้างด้วย
+สคริปต์ของโครงการ (ไม่ใช่โมเดลที่ดาวน์โหลดมา) เป็น binary glTF 2.0 ที่ถูกต้อง ขนาดไม่เกิน
+2 MB
+
+### Vehicles API
+
+| Endpoint | สัญญา |
+|---|---|
+| `GET /api/vehicles` | รายการของ vehicle record มี `demo_vehicle` อยู่ด้วย record: `vehicle_id`, `name`, `description`, `study_id`, `parameters` (resolve แล้ว ครบทุกพารามิเตอร์ของ study), `builtin` (bool), `has_model` (bool), `claim_level` (มี `Level-0`), `vehicle_sha256` (hex 64 ตัว) |
+| `GET /api/vehicles/{id}` | record เดียว ไม่รู้จัก → 404 |
+| `POST /api/vehicles` | body = ไฟล์รถ → 201 พร้อม record (`builtin` เป็น false) 422 ที่ `detail` มีชื่อ field เมื่อ `format` ผิด, `format_version` ไม่ใช่ 1, `name` ว่างหรือยาวเกิน 200 ตัวอักษร, `study_id` ไม่ใช่ `aero_lap_race`, พารามิเตอร์ที่ไม่รู้จัก, ค่าไม่ใช่ตัวเลข หรือนอกขอบเขต เก็บถาวร: app ใหม่บน `data_dir` เดิมยังเห็นรถนี้ |
+| `GET /api/vehicles/{id}/export` | ไฟล์รถ (format, format_version, name, description, study_id, parameters) post กลับเข้าไปแล้วได้รถที่พารามิเตอร์เท่ากัน |
+| `PUT /api/vehicles/{id}/model` | body เป็น `.glb` ดิบ ถูกต้องเมื่อขึ้นต้นด้วย `glTF`, version 2, ความยาวใน header เท่ากับความยาว body และ chunk แรกเป็น JSON ขนาดไม่เกิน 25 MiB ถูกต้อง → 200 พร้อม `has_model` เป็น true ไม่ถูกต้อง → 422 ที่ `detail` มีคำว่า `glb` รถในตัว → 409 ไม่รู้จัก → 404 เก็บถาวร |
+| `GET /api/vehicles/{id}/model` | `.glb` ที่เก็บไว้ ด้วย media type `model/gltf-binary` ไม่มี → 404 |
+| `DELETE /api/vehicles/{id}` | 204; รถในตัว → 409; ไม่รู้จัก → 404 |
+| `POST /api/runs` พร้อม `vehicle_id` | พารามิเตอร์ของรถเป็นฐาน และ `parameters` เขียนทับ `study_id` ต้องตรงกับ study ของรถ (ไม่เช่นนั้น 422 ที่ระบุ `vehicle_id`) รถที่ไม่รู้จัก → 404 record ของรันมี `vehicle_id` และ `vehicle_name` ส่วนรันที่ไม่มีรถให้ทั้งสองเป็น null |
+
+tool registry ของ assistant ครอบคลุม route ใหม่เหมือน route อื่นทุกตัว
+
+### UI ของรถ (Gate 5, `acceptance/e2e/vehicle.spec.ts`)
+
+ใน workspace Setup: `vehicle-select` (`<select>` ที่ค่า option เป็น vehicle id รวม
+`demo_vehicle`), `vehicle-name` (ชื่อรถที่เลือก), `vehicle-3d` (canvas ใน viewport ที่
+แสดงโมเดล 3D ของรถที่เลือก หรือรูปแทนง่ายๆ เมื่อไม่มีโมเดล), `vehicle-import-file`
+(file input สำหรับ `.json` ของรถ รถที่นำเข้าจะถูกเลือก), `vehicle-model-file` (file
+input สำหรับ `.glb` ของรถที่เลือก), `vehicle-export` (ดาวน์โหลดรถที่เลือกเป็นไฟล์
+`.json`) การเลือกรถจะเลือก study `aero_lap_race` จากนั้นฟอร์มพารามิเตอร์แสดงค่าของรถ
+และการรันส่ง `vehicle_id` ของมัน `track-map` แสดงสำหรับรันของ `aero_lap_race` ด้วย
 
 ## สัญญา UI (Gate 4 และ 5)
 
