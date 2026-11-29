@@ -68,10 +68,12 @@ terminal ก็ได้ด้วย `pwsh -NoProfile -File scripts/run_workbenc
 exit code เพิ่มเติมในโหมด `-App`: 6 ไม่พบ Edge, 7 เซิร์ฟเวอร์หยุดระหว่างเริ่ม
 หรือไม่ตอบภายใน 60 s (ดู `server.err.log`)
 
-shortcut เริ่มนอก terminal จึงไม่เห็น key ที่ตั้งด้วย `$env:...` ใน terminal ถ้า
-จะใช้ผู้ช่วยของ vendor จาก shortcut ให้เก็บ key เป็นตัวแปรสภาพแวดล้อมของผู้ใช้
-(เก็บใน profile ผู้ใช้ Windows ไม่ใช่ใน repository) แล้ว sign out แล้ว sign in
-ใหม่ หรือเริ่ม Explorer ใหม่:
+shortcut เริ่มนอก terminal จึงไม่เห็น key ที่ตั้งด้วย `$env:...` ใน terminal
+วิธีที่ง่ายที่สุดในการใช้ผู้ช่วยของ vendor จาก shortcut คือพิมพ์ key ในโปรแกรมที่
+**AI Tune → AI chat → Providers & API keys** (หัวข้อ 6) ซึ่งจะถูกบันทึกไว้สำหรับการ
+เปิดครั้งถัดไป อีกทางหนึ่งคือเก็บ key เป็นตัวแปรสภาพแวดล้อมของผู้ใช้ (เก็บใน
+profile ผู้ใช้ Windows ไม่ใช่ใน repository) แล้ว sign out แล้ว sign in ใหม่ หรือ
+เริ่ม Explorer ใหม่:
 
 ```
 [Environment]::SetEnvironmentVariable('ANTHROPIC_API_KEY', '<your key>', 'User')
@@ -160,7 +162,8 @@ Run (`Run ▶` หรือ `R`) และ Stop (`Stop ■` หรือ `Esc`) 
   telemetry, เปรียบเทียบ, บันทึก setup, sweep, optimize) การเรียกเครื่องมือแต่ละครั้ง
   แสดงเป็นการ์ดพร้อม arguments และผลลัพธ์ และทุก run ที่ AI เริ่มจะปรากฏในประวัติ
   run พร้อมป้าย Level-0 เดียวกัน Stop ยกเลิกคำขอ คำขอที่อาจเริ่มมากกว่า 20 run
-  จะถามก่อน ป้ายบนทุกคำตอบบอกว่า provider ใดเป็นผู้ตอบ
+  จะถามก่อน ป้ายบนทุกคำตอบบอกว่า provider ใดเป็นผู้ตอบ ส่วน **Providers & API
+  keys** ใต้ตัวเลือก provider ใช้วาง key และเพิ่ม provider อื่น (หัวข้อ 6)
 
 ## 5. Bottom panel
 
@@ -174,8 +177,28 @@ Run (`Run ▶` หรือ `R`) และ Stop (`Stop ■` หรือ `Esc`) 
 
 ## 6. การตั้งค่าผู้ช่วย
 
-ผู้ช่วยอ่านการตั้งค่าจากตัวแปรสภาพแวดล้อมเท่านั้น ตั้งค่าก่อนรันสคริปต์เริ่มระบบ
-key ไม่ถูกเขียนลงไฟล์ log บันทึก run หรือ HTTP response
+### ในโปรแกรม (แนะนำ)
+
+เปิด **AI Tune → AI chat → Providers & API keys**:
+
+- **Anthropic, OpenAI, Gemini:** วาง key แล้วกด **Save key**
+- **provider อื่นที่ใช้ base URL** (DeepSeek, Groq, OpenRouter, Mistral, xAI,
+  Together AI, Ollama หรือ LM Studio ในเครื่อง ฯลฯ): เลือกจาก **Start from** หรือ
+  พิมพ์เอง กรอก **Base URL**, **API key** (เว้นว่างได้ถ้าเป็นเซิร์ฟเวอร์ในเครื่องที่
+  ไม่ต้องใช้ key), **Model** และ **API format** (`OpenAI chat completions` หรือ
+  `Anthropic Messages`) แล้วกด **Add provider** เพิ่มได้หลายตัว
+
+โปรแกรมเขียนค่าเหล่านี้ลง `<DataDir>/.env` (ค่าเริ่มต้น `artifacts/workbench/.env`
+ซึ่งถูก gitignore) และโหลดกลับเมื่อเปิดครั้งถัดไป ไฟล์เก็บ key เป็น **ข้อความ
+ธรรมดา** ห้ามคัดลอกหรือแชร์ ค่าที่บันทึกในโปรแกรมมีลำดับเหนือกว่าตัวแปร
+environment ชื่อเดียวกัน key จะไม่แสดงในโปรแกรมอีก และไม่ถูกเขียนลง log บันทึก
+run หรือ HTTP response base URL ระยะไกลต้องใช้ `https://` ส่วน `http://` ใช้ได้
+เฉพาะ `localhost` การเปลี่ยน base URL ของ provider จะล้าง key ที่บันทึกไว้ เว้นแต่
+ใส่ key ใหม่ รายละเอียด: [ASSISTANT_PROVIDERS.th.md](ASSISTANT_PROVIDERS.th.md)
+
+### ตัวแปร environment
+
+ตั้งค่าเดียวกันเป็นตัวแปร environment ได้ โดยตั้งก่อนรันสคริปต์เริ่มระบบ:
 
 | ตัวแปร | ความหมาย |
 |---|---|
@@ -189,10 +212,14 @@ key ไม่ถูกเขียนลงไฟล์ log บันทึก r
 
 `openai_compatible` ใช้ได้กับ endpoint รูปแบบ OpenAI ใดก็ได้ เช่น OpenRouter,
 Groq, Mistral, DeepSeek, xAI, Together หรือเซิร์ฟเวอร์ในเครื่องอย่าง Ollama,
-LM Studio หรือ vLLM (เซิร์ฟเวอร์ในเครื่องอาจไม่ต้องใช้ key)
+LM Studio หรือ vLLM (เซิร์ฟเวอร์ในเครื่องอาจไม่ต้องใช้ key) ถ้าต้องการหลาย
+provider แบบนี้พร้อมกัน ใช้ฟอร์มในโปรแกรม หรือ `FU_CUSTOM_PROVIDERS=id1,id2`
+กับ `FU_CUSTOM_<ID>_BASE_URL`, `_MODEL`, `_API_KEY`, `_FORMAT` และ `_LABEL` (ดู
+[ASSISTANT_PROVIDERS.th.md](ASSISTANT_PROVIDERS.th.md))
 
 เมื่อไม่ได้ตั้ง `FU_ASSISTANT_PROVIDER` workbench จะใช้ vendor แรกที่มี key ตาม
-ลำดับ `anthropic`, `openai`, `gemini`, `openai_compatible` provider `fake` ทำงาน
+ลำดับ `anthropic`, `openai`, `gemini`, `openai_compatible` แล้วตามด้วย provider
+ที่ตั้งเองตามลำดับในรายการ provider `fake` ทำงาน
 ออฟไลน์และใช้กฎตายตัว มีไว้สำหรับการทดสอบและการสาธิตแบบออฟไลน์ และใช้ได้เสมอ
 ตัวอย่าง:
 
@@ -211,5 +238,5 @@ pwsh -NoProfile -File scripts/run_workbench.ps1
 | สคริปต์ออกด้วยรหัส 5 | `python -m pip install -e ".[workbench]"` |
 | สคริปต์ออกด้วยรหัส 3 | ติดตั้ง Node.js หรือ Python และเพิ่มใน PATH |
 | พอร์ตถูกใช้อยู่ | `-Port 8800` |
-| ผู้ช่วยตอบ 503 | ตั้งตัวแปร key จากหัวข้อ 6 หรือ `FU_ASSISTANT_PROVIDER=fake` |
+| ผู้ช่วยตอบ 503 | เพิ่ม key ที่ Providers & API keys ตั้งตัวแปร key จากหัวข้อ 6 หรือ `FU_ASSISTANT_PROVIDER=fake` |
 | run เป็น `invalid` หรือ `failed` | อ่าน error ใน status bar และ Console แบบจำลองปฏิเสธ input หรือชนขีดจำกัดเชิงตัวเลข |

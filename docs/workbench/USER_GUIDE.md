@@ -72,7 +72,9 @@ Extra exit codes in `-App` mode: 6 Edge not found, 7 the server stopped
 while starting or did not answer within 60 s (see `server.err.log`).
 
 The shortcut starts outside your terminal, so it does not see keys set with
-`$env:...` in a terminal. To use a vendor assistant from the shortcut, store
+`$env:...` in a terminal. The simplest way to use a vendor assistant from the
+shortcut is to type the key in the app under **AI Tune → AI chat → Providers &
+API keys** (section 6); it is saved for the next start. Alternatively, store
 the key as a user environment variable (it is kept in your Windows user
 profile, not in the repository), then sign out and in, or restart Explorer:
 
@@ -168,7 +170,9 @@ and the change from the first run, and overlays the telemetry channels.
   is shown as a card with its arguments and result, and every run the AI
   starts appears in the run history with the same Level-0 badge. Stop cancels
   the request. A request that may start more than 20 runs asks first. The
-  label on every answer shows which provider answered.
+  label on every answer shows which provider answered. **Providers & API
+  keys** below the picker is where you paste keys and add other providers
+  (section 6).
 
 ## 5. Bottom panel
 
@@ -182,9 +186,31 @@ and the change from the first run, and overlays the telemetry channels.
 
 ## 6. Assistant settings
 
-The assistant reads its configuration from environment variables only, set
-before running the start script. Keys are never written to files, logs, run
-records or HTTP responses.
+### In the app (recommended)
+
+Open **AI Tune → AI chat → Providers & API keys**:
+
+- **Anthropic, OpenAI, Gemini:** paste the key and press **Save key**.
+- **Any other provider with a base URL** (DeepSeek, Groq, OpenRouter, Mistral,
+  xAI, Together AI, a local Ollama or LM Studio, ...): pick it under **Start
+  from** or type your own, fill **Base URL**, **API key** (empty for a local
+  server that needs none), **Model** and **API format** (`OpenAI chat
+  completions` or `Anthropic Messages`), then press **Add provider**. You can
+  add several.
+
+The app writes these settings to `<DataDir>/.env` (`artifacts/workbench/.env`
+by default, gitignored) and loads them again at the next start. The file holds
+keys in **plain text**; do not copy or share it. Values saved in the app take
+precedence over environment variables of the same name. Keys are never shown
+again in the app and never written to logs, run records or HTTP responses.
+Remote base URLs must use `https://`; `http://` is allowed only for
+`localhost`. Changing a provider's base URL clears its saved key unless you
+enter it again. Details: [ASSISTANT_PROVIDERS.md](ASSISTANT_PROVIDERS.md).
+
+### Environment variables
+
+The same settings can be given as environment variables, set before running
+the start script:
 
 | Variable | Meaning |
 |---|---|
@@ -198,10 +224,14 @@ records or HTTP responses.
 
 `openai_compatible` works with any OpenAI-format endpoint, for example
 OpenRouter, Groq, Mistral, DeepSeek, xAI, Together, or a local Ollama,
-LM Studio or vLLM server (a local server may need no key).
+LM Studio or vLLM server (a local server may need no key). For several such
+providers at once, use the in-app form or `FU_CUSTOM_PROVIDERS=id1,id2` with
+`FU_CUSTOM_<ID>_BASE_URL`, `_MODEL`, `_API_KEY`, `_FORMAT` and `_LABEL` (see
+[ASSISTANT_PROVIDERS.md](ASSISTANT_PROVIDERS.md)).
 
 Without `FU_ASSISTANT_PROVIDER`, the workbench uses the first vendor with a
-key, in the order `anthropic`, `openai`, `gemini`, `openai_compatible`. The
+key, in the order `anthropic`, `openai`, `gemini`, `openai_compatible`, then
+custom providers in list order. The
 `fake` provider is offline and rule-based; it is meant for tests and offline
 demos and is always available. Example:
 
@@ -221,5 +251,5 @@ picker, and their label shows which variable to set.
 | Script exits 5 | `python -m pip install -e ".[workbench]"` |
 | Script exits 3 | install Node.js or Python and add it to PATH |
 | Port already in use | `-Port 8800` |
-| Assistant 503 | set a key variable from section 6, or `FU_ASSISTANT_PROVIDER=fake` |
+| Assistant 503 | add a key under Providers & API keys, set a key variable from section 6, or `FU_ASSISTANT_PROVIDER=fake` |
 | A run is `invalid` or `failed` | read the error in the status bar and Console; the model rejected the inputs or hit a numerical limit |
