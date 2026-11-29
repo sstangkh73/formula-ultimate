@@ -40,6 +40,7 @@ Open and resolved problem reports for workbench work. Format:
 
 - [Resolved] docs/problem_reports/2026-11-29_323_work-area-grid-hides-viewport.md: `.fu-work-area` had 3 column tracks for 5 children (two splitters), so the centre column wrapped into a 280 px column and the viewport was 0 px high; Gate 5 `CAD-style shell is complete` failed (introduced in d385b34/Work 313, fixed in Work 323)
 - [Resolved] docs/problem_reports/2026-11-29_324_catalogue-lazy-import-deadlock.md: concurrent first `/api/circuits` + `/api/corridors` requests raised an import `_DeadlockError` / `KeyError: 'formula_ultimate.physics'` in the lazy imports of `src/formula_ultimate/workbench/catalogues.py` → HTTP 500 (introduced in 2f6e852/Work 305, fixed in Work 324)
+- [Resolved] docs/problem_reports/2026-11-29_328_stale-run-shortcut-handler.md: `useShortcuts` re-bound its `keydown` listener in a passive effect, so a key pressed right after a commit called the previous render's `onRun` (flaky `starts from the r shortcut` test; introduced in d385b34/Work 313, fixed in Work 328)
 
 ## Needs a human decision
 
@@ -785,3 +786,24 @@ Open and resolved problem reports for workbench work. Format:
 - Next: the flaky `r` shortcut test the loop noted (if still seen), then plan
   rows 317a, 317b, 317c, then 318 checks and 319 hand-in, using the next free
   work number (328 onward).
+
+### Work 328: stale keyboard shortcut handler (bug 328), Completed
+
+- Done: `ui/src/shell/useShortcuts.ts` keeps the callbacks in a ref updated
+  in `useLayoutEffect` and registers the `keydown` listener once. New
+  `ui/src/shell/useShortcuts.test.tsx` (4 tests); the regression test fails
+  on the old hook (`expected [ 1 ] to deeply equal [ 2 ]`).
+- Who: Codex wrote the fix and tests (`artifacts/codex328_task.md`, log
+  `.loop/codex/20261129-142732.log`). Claude found the root cause, wrote the
+  report and spec, reviewed the diff, added input cleanup in one test, proved
+  the test fails on the old hook, validated and wrote docs.
+- Gates: 1 PASS, 2 PASS (`Ran 1274 tests`, `OK (skipped=11)`), 3 FAIL as
+  expected (9 Work 327 tests: rows 317a, 317b, 319), 4 PASS run directly
+  (build OK, `Tests 111 passed (111)`), 5 not run (verify stops at Gate 3).
+- Problems: heredocs with many quotes in one Bash call failed to parse; use
+  the Write tool for docs. `cmd; echo $?` chains need approval; run one
+  command per call.
+- Bugs: opened and resolved report 328.
+- Next: Work 329, plan row 317a (provider layer and
+  `GET /api/assistant/providers`). Read
+  `auto-loop-workbench/acceptance/test_workbench_ai_tools.py` first.

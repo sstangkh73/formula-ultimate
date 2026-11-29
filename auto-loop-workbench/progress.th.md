@@ -32,6 +32,7 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 
 - [Resolved] docs/problem_reports/2026-11-29_323_work-area-grid-hides-viewport.md: `.fu-work-area` มี 3 แทร็กคอลัมน์สำหรับลูก 5 ตัว (มี splitter สองตัว) คอลัมน์กลางจึงถูกห่อไปอยู่ในคอลัมน์กว้าง 280 px และ viewport สูง 0 px; Gate 5 `CAD-style shell is complete` ล้มเหลว (เกิดใน d385b34/Work 313, แก้ใน Work 323)
 - [Resolved] docs/problem_reports/2026-11-29_324_catalogue-lazy-import-deadlock.md: คำขอแรกพร้อมกันไปที่ `/api/circuits` + `/api/corridors` ทำให้เกิด import `_DeadlockError` / `KeyError: 'formula_ultimate.physics'` ในการ import แบบ lazy ของ `src/formula_ultimate/workbench/catalogues.py` → HTTP 500 (เกิดใน 2f6e852/Work 305 แก้ใน Work 324)
+- [Resolved] docs/problem_reports/2026-11-29_328_stale-run-shortcut-handler.md: `useShortcuts` ผูก listener `keydown` ใหม่ใน passive effect คีย์ที่กดทันทีหลัง commit จึงเรียก `onRun` ของเรนเดอร์ก่อนหน้า (เทสต์ `starts from the r shortcut` ไม่เสถียร; เกิดใน d385b34/Work 313, แก้ใน Work 328)
 
 ## ต้องให้มนุษย์ตัดสินใจ
 
@@ -679,3 +680,23 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - ผู้ทำ: Claude (session แบบโต้ตอบกับเจ้าของโปรเจกต์)
 - ถัดไป: เทสต์ปุ่ม `r` ที่ไม่เสถียรที่ลูปบันทึกไว้ (ถ้ายังเจอ) แล้วแผนแถว 317a, 317b, 317c แล้วตรวจ 318 และสิ่งที่ต้องส่ง 319
   ใช้เลข work ว่างถัดไป (328 เป็นต้นไป)
+
+### Work 328: ตัวจัดการปุ่มลัดค้าง (บั๊ก 328), Completed
+
+- ทำแล้ว: `ui/src/shell/useShortcuts.ts` เก็บ callback ใน ref ที่อัปเดตใน
+  `useLayoutEffect` และลงทะเบียน listener `keydown` ครั้งเดียว ไฟล์ใหม่
+  `ui/src/shell/useShortcuts.test.tsx` (4 เทสต์) เทสต์ถดถอยล้มกับ hook เดิม
+  (`expected [ 1 ] to deeply equal [ 2 ]`)
+- ใครทำ: Codex เขียนการแก้และเทสต์ (`artifacts/codex328_task.md`, log
+  `.loop/codex/20261129-142732.log`) Claude หาสาเหตุ เขียนรายงานและสเปก
+  รีวิว diff เพิ่มการลบ input ในเทสต์หนึ่ง พิสูจน์ว่าเทสต์ล้มกับ hook เดิม
+  ตรวจสอบและเขียนเอกสาร
+- Gate: 1 PASS, 2 PASS (`Ran 1274 tests`, `OK (skipped=11)`), 3 FAIL ตามคาด
+  (9 เทสต์ของ Work 327: แถว 317a, 317b, 319), 4 PASS เมื่อรันตรง
+  (build OK, `Tests 111 passed (111)`), 5 ไม่ได้รัน (verify หยุดที่ Gate 3)
+- ปัญหา: heredoc ที่มีเครื่องหมายคำพูดมากใน Bash ครั้งเดียว parse ไม่ผ่าน
+  ใช้เครื่องมือ Write สำหรับเอกสาร การต่อ `cmd; echo $?` ต้องขออนุมัติ
+  ให้รันคำสั่งเดียวต่อครั้ง
+- บั๊ก: เปิดและปิดรายงาน 328
+- ถัดไป: Work 329 แถว 317a (ชั้น provider และ `GET /api/assistant/providers`)
+  อ่าน `auto-loop-workbench/acceptance/test_workbench_ai_tools.py` ก่อน
