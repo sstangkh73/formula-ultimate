@@ -1,4 +1,4 @@
-import type { AssistantResponse, ChatRequest, ChatResponse, Circuit, CompareResult, Corridor, Health, OptimizationRequest, OptimizationResult, ProviderInfo, ProviderSettingsBody, RunRecord, RunSummary, Setup, Study, SweepRequest, SweepResult, Telemetry } from './types';
+import type { AssistantResponse, ChatRequest, ChatResponse, Circuit, CompareResult, Corridor, Health, OptimizationRequest, OptimizationResult, ProviderInfo, ProviderSettingsBody, RunRecord, RunSummary, Setup, Study, SweepRequest, SweepResult, Telemetry, Vehicle, VehicleFile } from './types';
 import { isTerminal } from './types';
 
 export class ApiError extends Error {
@@ -26,7 +26,22 @@ export function createApiClient(baseUrl = '', fetchImpl: typeof fetch = fetch) {
     getStudy: (id: string) => request<Study>(`/api/studies/${encodeURIComponent(id)}`),
     listCircuits: () => request<Circuit[]>('/api/circuits'),
     listCorridors: () => request<Corridor[]>('/api/corridors'),
-    createRun: (body: { study_id: string; parameters: Record<string, number>; seed: number }) => request<RunRecord>('/api/runs', json('POST', body)),
+    listVehicles: () => request<Vehicle[]>('/api/vehicles'),
+    getVehicle: (id: string) => request<Vehicle>(`/api/vehicles/${encodeURIComponent(id)}`),
+    createVehicle: (file: VehicleFile) => request<Vehicle>('/api/vehicles', json('POST', file)),
+    exportVehicle: (id: string) => request<VehicleFile>(`/api/vehicles/${encodeURIComponent(id)}/export`),
+    uploadVehicleModel: (id: string, data: ArrayBuffer | Blob) => request<Vehicle>(`/api/vehicles/${encodeURIComponent(id)}/model`, { method: 'PUT', headers: { 'Content-Type': 'model/gltf-binary' }, body: data }),
+    getVehicleModel: async (id: string): Promise<ArrayBuffer> => {
+      const response = await fetchImpl(`${baseUrl}/api/vehicles/${encodeURIComponent(id)}/model`);
+      if (!response.ok) {
+        const text = await response.text();
+        let detail: unknown = text;
+        try { const parsed: unknown = JSON.parse(text); if (typeof parsed === 'object' && parsed !== null && 'detail' in parsed) detail = parsed.detail; } catch { /* raw text is the detail */ }
+        throw new ApiError(response.status, detail);
+      }
+      return response.arrayBuffer();
+    },
+    createRun: (body: { study_id: string; parameters: Record<string, number>; seed: number; vehicle_id?: string }) => request<RunRecord>('/api/runs', json('POST', body)),
     listRuns: () => request<RunSummary[]>('/api/runs'),
     getRun: (id: string) => request<RunRecord>(`/api/runs/${encodeURIComponent(id)}`),
     getTelemetry: (id: string) => request<Telemetry>(`/api/runs/${encodeURIComponent(id)}/telemetry`),

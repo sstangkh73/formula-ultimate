@@ -908,3 +908,29 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   ที่ติดตั้งแล้ว (`three/examples/jsm/loaders/GLTFLoader.js`) ไม่เพิ่ม package
   การเลือกรถจะเลือก `aero_lap_race` และเติมฟอร์ม; รันส่ง `vehicle_id`; แผนที่สนามสำหรับรัน
   `aero_lap_race`
+
+### Work 341: UI ยานพาหนะใน Setup workspace (แผนแถว 8d), Completed
+
+- ทำแล้ว: เมธอด API client และชนิดข้อมูลของยานพาหนะ, `vehicle_id` ในรันจาก UI,
+  โฟลเดอร์ใหม่ `ui/src/vehicles/` (แผง, มุมมอง 3D ด้วย `GLTFLoader` ของ three.js
+  พร้อม placeholder, ฟังก์ชันช่วย), viewport ของ Setup = มุมมอง 3D ของรถ + แผงรถ +
+  แผง setups, ค่าของรถคงอยู่หลังฟอร์มรีเซ็ตเมื่อเปลี่ยน study, เลือก study อื่นจะยกเลิก
+  การเลือกรถ, `track-map` ใน Simulate สำหรับรัน `aero_lap_race` ที่เสร็จแล้ว (เส้นทาง
+  จาก telemetry `x_m`/`y_m`) เทสต์ Vitest ใหม่ 7 รายการ
+- ผู้ทำ: Codex เขียนโค้ดและเทสต์ (`artifacts/codex341_task.md`, log
+  `.loop/codex/20261130-010247.log`) sandbox ของ Codex รัน npm ไม่ได้ Claude
+  รีวิว เพิ่มการจัดกรอบกล้องตาม bounding box (เดิมกล้องตายตัว) แก้ fake fetch ใน
+  `vehicleClient.test.ts` (PUT ได้ body ไบนารีของ GET) และแทนที่การแก้สถานะแผน
+  (`Stopped`) และไฟล์ผลงานที่ Codex ทำเอง
+- Gates: verify เต็ม exit 0, `ALL GATES PASSED`: 1 PASS, 2 `Ran 1369 tests`
+  `OK (skipped=11)`, 3 `Ran 45 tests` OK, 4 `130 passed`, 5 `9 passed`
+  การตัดสินใจ: verify เต็มครอบคลุม Gate 1-2 บน tree เดียวกัน จึงไม่รัน
+  `-RegressionOnly` แยก
+- ปัญหา: รัน Vitest พร้อมกับการแก้ไฟล์ทำให้เห็นความล้มเหลวเก่า ให้รันเทสต์หลังแก้เสร็จ
+  เท่านั้น Codex แก้ work log เองแม้จะระบุขอบเขตงาน ให้บอก Codex ว่าห้ามแตะ
+  `docs/work_logs/`
+- Bugs: ไม่มี
+- ถัดไป: Work 342 แผนแถว 8e: หัวข้อ "Bring your own car" ใน
+  `docs/workbench/USER_GUIDE.md` และ `.th.md` (รูปแบบไฟล์, โมเดล 3D ใช้แสดงผล
+  เท่านั้น, ตัวอย่างกับรถเดโม: ลด downforce, เพิ่มเชื้อเพลิง, เปรียบเทียบสองรัน, ความหมาย
+  ของ Level-0/สังเคราะห์) งานเอกสารเท่านั้น ไม่ต้องใช้ Codex

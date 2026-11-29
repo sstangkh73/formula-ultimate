@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { HelpCircle } from 'lucide-react';
-import { isTerminal, type AssistantResponse, type Circuit, type Corridor, type OptimizationRequest, type OptimizationResult, type RunRecord, type Setup, type Study, type SweepRequest, type SweepResult } from '../api/types';
-import type { Telemetry } from '../api/types';
+import { isTerminal, type AssistantResponse, type Circuit, type Corridor, type OptimizationRequest, type OptimizationResult, type RunRecord, type Setup, type Study, type SweepRequest, type SweepResult, type Vehicle } from '../api/types';
+import type { Telemetry, VehicleFile } from '../api/types';
 import { defaultDraft, parseParameterValue, parseSeed } from '../params/validation';
 import type { RunClient } from '../run/useRunManager';
 import { useRunManager } from '../run/useRunManager';
@@ -22,6 +22,9 @@ import { TrackView3D, type RendererFactory } from '../viewport3d/TrackView3D';
 import type { ViewFace } from '../viewport3d/scene';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import { SetupsPanel } from '../setups/SetupsPanel';
+import { VehiclePanel } from '../vehicles/VehiclePanel';
+import { VehicleView3D } from '../vehicles/VehicleView3D';
+import { circuitFromTelemetry, exportFileName, readJsonFile, vehicleDraft } from '../vehicles/vehicleDraft';
 import { ComparePanel } from '../results/ComparePanel';
 import { SweepPanel } from '../sweep/SweepPanel';
 import { SweepResult as SweepResultPanel } from '../sweep/SweepResult';
@@ -47,6 +50,7 @@ interface ShellProps {
   runClient?: RunClient;
   catalogueClient?: { listCircuits?: () => Promise<Circuit[]>; listCorridors?: () => Promise<Corridor[]> };
   setupClient?: { createSetup?: (body: { name: string; study_id: string; parameters: Record<string, number> }) => Promise<Setup>; listSetups?: () => Promise<Setup[]> };
+  vehicleClient?: { listVehicles?: () => Promise<Vehicle[]>; createVehicle?: (file: VehicleFile) => Promise<Vehicle>; exportVehicle?: (id: string) => Promise<VehicleFile>; uploadVehicleModel?: (id: string, data: ArrayBuffer | Blob) => Promise<Vehicle>; getVehicleModel?: (id: string) => Promise<ArrayBuffer> };
   compareClient?: { compareRuns?: (ids: string[]) => Promise<import('../api/types').CompareResult>; getTelemetry?: (id: string) => Promise<Telemetry> };
   sweepClient?: { createSweep?: (body: SweepRequest) => Promise<SweepResult>; getSweep?: (id: string) => Promise<SweepResult> };
   tuneClient?: { createOptimization?: (body: OptimizationRequest) => Promise<OptimizationResult>; getOptimization?: (id: string) => Promise<OptimizationResult>; explainRun?: (runId: string) => Promise<AssistantResponse>; listProviders?: () => Promise<import('../api/types').ProviderInfo[]>; saveProvider?: (name: string, body: import('../api/types').ProviderSettingsBody) => Promise<import('../api/types').ProviderInfo[]>; deleteProvider?: (name: string) => Promise<import('../api/types').ProviderInfo[]>; chat?: (body: import('../api/types').ChatRequest, signal?: AbortSignal) => Promise<import('../api/types').ChatResponse> };
@@ -54,7 +58,7 @@ interface ShellProps {
   createRenderer3D?: RendererFactory;
 }
 
-export function Shell({ studies, selectedStudyId, onStudyChange, error, runClient = {}, catalogueClient, setupClient, compareClient, sweepClient, tuneClient, pollIntervalMs, createRenderer3D }: ShellProps) {
+export function Shell({ studies, selectedStudyId, onStudyChange, error, runClient = {}, catalogueClient, setupClient, vehicleClient, compareClient, sweepClient, tuneClient, pollIntervalMs, createRenderer3D }: ShellProps) {
   const [workspace, setWorkspace] = useState<WorkspaceId>('simulate');
   const [logs, setLogs] = useState<string[]>([]);
   const [browserWidth, setBrowserWidth] = useState(220);
@@ -65,6 +69,17 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
   const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
   const [timeIndex, setTimeIndex] = useState(0);
   const study = studies.find((item) => item.study_id === selectedStudyId);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [selectedVehicleId, setSelectedVehicleId] = useState('');
+  const [vehiclesLoading, setVehiclesLoading] = useState(false);
+  const [vehiclesError, setVehiclesError] = useState<string | null>(null);
+  const [vehicleBusy, setVehicleBusy] = useState(false);
+  const [modelVersion, setModelVersion] = useState(0);
+  const selectedVehicle = vehicles.find((item) => item.vehicle_id === selectedVehicleId);
+  const onStudyChangeFromShell = useCallback((id: string) => {
+    if (selectedVehicleId && id !== selectedVehicle?.study_id) setSelectedVehicleId('');
+    onStudyChange(id);
+  }, [onStudyChange, selectedVehicle?.study_id, selectedVehicleId]);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [applied, setApplied] = useState<Record<string, string>>({});
   const [seed, setSeed] = useState('0');
@@ -74,7 +89,7 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
   const [formStudyKey, setFormStudyKey] = useState<string | undefined>(undefined);
   if (studyKey !== formStudyKey) {
     setFormStudyKey(studyKey);
-    const next = study ? defaultDraft(study) : {};
+    const next = study ? (selectedVehicle?.study_id === study.study_id ? vehicleDraft(study, selectedVehicle) : defaultDraft(study)) : {};
     setDraft(next); setApplied(next); setTouched(new Set()); setSeed('0'); setAppliedSeed('0');
   }
   const [sweepDimensions, setSweepDimensions] = useState<1 | 2>(1);
@@ -121,6 +136,14 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
   const [setupsError, setSetupsError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const setupsLoadedRef = useRef(false);
+  const vehiclesLoadedRef = useRef(false);
+  useEffect(() => {
+    if (workspace !== 'setup' || vehiclesLoadedRef.current) return;
+    vehiclesLoadedRef.current = true;
+    if (!vehicleClient?.listVehicles) { setVehiclesError('vehicle API not available'); log('Vehicle error: vehicle API not available'); return; }
+    setVehiclesLoading(true);
+    vehicleClient.listVehicles().then(setVehicles).catch((reason: unknown) => { const message = formatRequestError(reason); setVehiclesError(message); log(`Vehicle error: ${message}`); }).finally(() => setVehiclesLoading(false));
+  }, [log, vehicleClient, workspace]);
   useEffect(() => {
     if (workspace !== 'setup' || setupsLoadedRef.current) return;
     setupsLoadedRef.current = true;
@@ -269,8 +292,8 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
     if (!study || Object.keys(validation.errors).length > 0) {
       markAllTouched(); log('Run blocked: fix the parameter errors'); return;
     }
-    void start(study.study_id, validation.values, validation.seed ?? 0);
-  }, [log, markAllTouched, start, study, validation]);
+    void start(study.study_id, validation.values, validation.seed ?? 0, selectedVehicle?.study_id === study.study_id ? selectedVehicle.vehicle_id : undefined);
+  }, [log, markAllTouched, selectedVehicle, start, study, validation]);
   const onStop = useCallback(() => {
     log('Stop requested');
     stop();
@@ -399,8 +422,8 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
     setDraft(nextDraft); setApplied(nextDraft); setTouched(new Set());
     log(`Assistant suggestion run: ${parameter}=${value}`);
     const nextValues = { ...validation.values, [parameter]: value };
-    void start(study.study_id, nextValues, validation.seed ?? 0);
-  }, [draft, log, start, study, validation.seed, validation.values]);
+    void start(study.study_id, nextValues, validation.seed ?? 0, selectedVehicle?.study_id === study.study_id ? selectedVehicle.vehicle_id : undefined);
+  }, [draft, log, selectedVehicle, start, study, validation.seed, validation.values]);
   useEffect(() => () => {
     sweepGeneration.current += 1;
     clearSweepTimeout();
@@ -426,6 +449,57 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
     const next = Object.fromEntries(study.parameters.map((parameter) => [parameter.name, setup.parameters[parameter.name] === undefined ? draft[parameter.name] ?? String(parameter.default) : String(setup.parameters[parameter.name])]));
     setDraft(next); setApplied(next); setTouched(new Set()); log(`Setup loaded: ${setup.name}`);
   }, [draft, log, study]);
+  const selectVehicle = useCallback((vehicle: Vehicle) => {
+    setSelectedVehicleId(vehicle.vehicle_id);
+    const vehicleStudy = studies.find((item) => item.study_id === vehicle.study_id);
+    if (!vehicleStudy) { log(`Vehicle error: study ${vehicle.study_id} is not available`); return; }
+    if (selectedStudyId === vehicle.study_id) {
+      const next = vehicleDraft(vehicleStudy, vehicle);
+      setDraft(next); setApplied(next); setTouched(new Set());
+    } else {
+      onStudyChange(vehicle.study_id);
+    }
+    log(`Vehicle selected: ${vehicle.name}`);
+  }, [log, onStudyChange, selectedStudyId, studies]);
+  const onSelectVehicle = useCallback((id: string) => {
+    if (!id) { setSelectedVehicleId(''); return; }
+    const vehicle = vehicles.find((item) => item.vehicle_id === id);
+    if (vehicle) selectVehicle(vehicle);
+  }, [selectVehicle, vehicles]);
+  const onImportVehicle = useCallback(async (file: File) => {
+    if (!vehicleClient?.createVehicle) { setVehiclesError('vehicle API not available'); return; }
+    setVehicleBusy(true); setVehiclesError(null);
+    try {
+      const created = await vehicleClient.createVehicle(await readJsonFile(file) as VehicleFile);
+      setVehicles((current) => [...current.filter((item) => item.vehicle_id !== created.vehicle_id), created]);
+      selectVehicle(created);
+      log(`Vehicle imported: ${created.name}`);
+    } catch (reason: unknown) { const message = formatRequestError(reason); setVehiclesError(message); log(`Vehicle error: ${message}`); }
+    finally { setVehicleBusy(false); }
+  }, [log, selectVehicle, vehicleClient]);
+  const onUploadVehicleModel = useCallback(async (file: File) => {
+    if (!selectedVehicleId || !vehicleClient?.uploadVehicleModel) { setVehiclesError('vehicle API not available'); return; }
+    setVehicleBusy(true); setVehiclesError(null);
+    try {
+      const data = file.arrayBuffer ? await file.arrayBuffer() : await new Response(file).arrayBuffer();
+      const updated = await vehicleClient.uploadVehicleModel(selectedVehicleId, data);
+      setVehicles((current) => current.map((item) => item.vehicle_id === updated.vehicle_id ? updated : item));
+      setModelVersion((current) => current + 1);
+      log(`Vehicle model uploaded: ${updated.name}`);
+    } catch (reason: unknown) { const message = formatRequestError(reason); setVehiclesError(message); log(`Vehicle error: ${message}`); }
+    finally { setVehicleBusy(false); }
+  }, [log, selectedVehicleId, vehicleClient]);
+  const onExportVehicle = useCallback(async () => {
+    if (!selectedVehicle || !vehicleClient?.exportVehicle) { setVehiclesError('vehicle API not available'); return; }
+    setVehicleBusy(true); setVehiclesError(null);
+    try {
+      const file = await vehicleClient.exportVehicle(selectedVehicle.vehicle_id);
+      const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
+      const anchor = document.createElement('a'); anchor.href = url; anchor.download = exportFileName(selectedVehicle.name); anchor.click(); URL.revokeObjectURL(url);
+      log(`Vehicle exported: ${selectedVehicle.name}`);
+    } catch (reason: unknown) { const message = formatRequestError(reason); setVehiclesError(message); log(`Vehicle error: ${message}`); }
+    finally { setVehicleBusy(false); }
+  }, [log, selectedVehicle, vehicleClient]);
   const onFit = useCallback(() => setTransform({ scale: 1, offsetX: 0, offsetY: 0 }), []);
   const selectedCorridor = corridors.find((corridor) => corridor.corridor_id === selectedCorridorId) ?? corridors[0];
   const corridorTelemetry = selectedCorridor && telemetry?.state === 'ready' && resultRun?.record?.study_id === 'corridor_lap'
@@ -435,6 +509,9 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
   useEffect(() => setTimeIndex(0), [telemetry?.runId]);
 
   useShortcuts({ onRun, onStop, onFit });
+  const aeroCircuit = workspace === 'simulate' && resultRun?.record?.study_id === 'aero_lap_race' && resultRun.record.status === 'completed' && telemetry?.state === 'ready' && telemetry.telemetry && telemetry.runId === resultRun.run_id
+    ? circuitFromTelemetry(telemetry.telemetry, resultRun.record.claim_level)
+    : null;
 
   const command = (label: string, action?: 'run' | 'stop' | 'sweep-1d' | 'sweep-2d' | 'optimizer-start' | 'assistant-explain') => {
     if (action === 'run') {
@@ -482,7 +559,7 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
         <BrowserTree
           studies={studies}
           selectedStudyId={selectedStudyId}
-          onStudyChange={onStudyChange}
+          onStudyChange={onStudyChangeFromShell}
           runs={runs}
         />
         <Splitter
@@ -504,7 +581,7 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
             view={viewFace}
             onViewChange={setViewFace}
             className={workspace === 'circuit' ? 'fu-viewport-circuit' : undefined}
-            content={workspace === 'setup' ? <SetupsPanel study={study} setups={setups} loading={setupsLoading} error={setupsError} canSave={Object.keys(validation.errors).length === 0} saving={saving} onSave={(name) => void onSaveSetup(name)} onLoad={onLoadSetup} /> : workspace === 'results' ? <ComparePanel runs={runs} compareRuns={compareClient?.compareRuns} getTelemetry={compareClient?.getTelemetry ?? runClient.getTelemetry} log={log} /> : workspace === 'circuit' ? (
+            content={workspace === 'setup' ? <div className="fu-setup-view"><div className="fu-setup-vehicle-area"><VehicleView3D vehicle={selectedVehicle} loadModel={vehicleClient?.getVehicleModel} modelVersion={modelVersion} createRenderer={createRenderer3D} onError={(message) => log(`3D vehicle error: ${message}`)} /></div><div className="fu-setup-side"><VehiclePanel vehicles={vehicles} selectedId={selectedVehicleId} loading={vehiclesLoading} error={vehiclesError} busy={vehicleBusy} onSelect={onSelectVehicle} onImport={(file) => void onImportVehicle(file)} onUploadModel={(file) => void onUploadVehicleModel(file)} onExport={() => void onExportVehicle()} /><SetupsPanel study={study} setups={setups} loading={setupsLoading} error={setupsError} canSave={Object.keys(validation.errors).length === 0} saving={saving} onSave={(name) => void onSaveSetup(name)} onLoad={onLoadSetup} /></div></div> : workspace === 'results' ? <ComparePanel runs={runs} compareRuns={compareClient?.compareRuns} getTelemetry={compareClient?.getTelemetry ?? runClient.getTelemetry} log={log} /> : workspace === 'circuit' ? (
               <div className="fu-circuit-view">
                 <div className="fu-circuit-map-area">
                   <div className="fu-view-mode-toolbar" role="toolbar" aria-label="Circuit view mode">
@@ -515,7 +592,7 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
                 </div>
                 <CircuitCatalogue circuits={circuits} corridors={corridors} selectedCorridorId={selectedCorridor?.corridor_id ?? selectedCorridorId} onSelectCorridor={setSelectedCorridorId} loading={catalogueLoading} error={catalogueError} />
               </div>
-            ) : workspace === 'simulate' && sweepVisible ? <SweepResultPanel result={sweep} error={sweepError} loading={sweepLoading} study={study} onClose={() => setSweepVisible(false)} /> : undefined}
+            ) : workspace === 'simulate' && sweepVisible ? <SweepResultPanel result={sweep} error={sweepError} loading={sweepLoading} study={study} onClose={() => setSweepVisible(false)} /> : aeroCircuit && telemetry?.state === 'ready' ? <TrackMap corridor={aeroCircuit} telemetry={telemetry.telemetry} transform={transform} timeIndex={timeIndex} /> : undefined}
           />
           <Splitter
             orientation="horizontal"
@@ -539,7 +616,7 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
         <PropertyPanel
           studies={studies}
           selectedStudyId={selectedStudyId}
-          onStudyChange={onStudyChange}
+          onStudyChange={onStudyChangeFromShell}
           draft={draft}
           seed={seed}
           touched={touched}

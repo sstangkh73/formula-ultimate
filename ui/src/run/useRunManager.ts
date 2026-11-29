@@ -4,7 +4,7 @@ import { isTerminal } from '../api/types';
 import { pollUntilTerminal } from '../api/client';
 
 export type RunClient = {
-  createRun?: (body: { study_id: string; parameters: Record<string, number>; seed: number }) => Promise<RunRecord>;
+  createRun?: (body: { study_id: string; parameters: Record<string, number>; seed: number; vehicle_id?: string }) => Promise<RunRecord>;
   getRun?: (id: string) => Promise<RunRecord>;
   getTelemetry?: (id: string) => Promise<Telemetry>;
 };
@@ -46,7 +46,7 @@ export function useRunManager(client: RunClient, options: { pollIntervalMs?: num
     }
   }, []);
 
-  const start = useCallback(async (studyId: string, parameters: Record<string, number>, seed: number) => {
+  const start = useCallback(async (studyId: string, parameters: Record<string, number>, seed: number, vehicleId?: string) => {
     if (busyRef.current) {
       log('A run is already in progress');
       return;
@@ -65,7 +65,8 @@ export function useRunManager(client: RunClient, options: { pollIntervalMs?: num
     setStatusText('submitting');
     let controller: AbortController | null = null;
     try {
-      const created = await client.createRun({ study_id: studyId, parameters, seed });
+      const body = { study_id: studyId, parameters, seed, ...(vehicleId ? { vehicle_id: vehicleId } : {}) };
+      const created = await client.createRun(body);
       if (!mountedRef.current) return;
       const entry: RunEntry = { run_id: created.run_id, study_id: created.study_id, status: created.status, seed: created.seed ?? seed, parameters, error: created.error, record: created, watched: true };
       const stopRequested = stopRequestedRef.current;

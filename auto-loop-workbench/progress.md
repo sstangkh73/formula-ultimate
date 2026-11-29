@@ -1033,3 +1033,29 @@ Open and resolved problem reports for workbench work. Format:
   from the installed `three` (`three/examples/jsm/loaders/GLTFLoader.js`), no
   new package. Selecting a vehicle selects `aero_lap_race` and fills the form;
   runs send `vehicle_id`; track map for `aero_lap_race` runs.
+
+### Work 341: vehicle UI in the Setup workspace (plan row 8d), Completed
+
+- Done: vehicle API client methods and types, `vehicle_id` on runs from the
+  UI, new `ui/src/vehicles/` (panel, three.js `GLTFLoader` 3D view with
+  placeholder, helpers), Setup viewport = 3D vehicle view + vehicle panel +
+  setups panel, vehicle values survive the study-change form reset, other
+  study deselects the vehicle, `track-map` in Simulate for completed
+  `aero_lap_race` runs (path from telemetry `x_m`/`y_m`). 7 new Vitest tests.
+- Who: Codex wrote the code and tests (`artifacts/codex341_task.md`, log
+  `.loop/codex/20261130-010247.log`); its sandbox could not run npm. Claude
+  reviewed, added bounding-box camera framing (camera was fixed), fixed the
+  fake fetch in `vehicleClient.test.ts` (PUT got the binary GET body), and
+  replaced Codex's own edits to the plan status (`Stopped`) and result files.
+- Gates: full verify exit 0, `ALL GATES PASSED`: 1 PASS, 2 `Ran 1369 tests`
+  `OK (skipped=11)`, 3 `Ran 45 tests` OK, 4 `130 passed`, 5 `9 passed`.
+  Decision: the full verify covers Gates 1-2 on the same tree, so no separate
+  `-RegressionOnly` run.
+- Problems: a Vitest run started in parallel with an edit showed a stale
+  failure; run tests only after edits finish. Codex edits work logs even when
+  told the task scope; tell it not to touch `docs/work_logs/`.
+- Bugs: none.
+- Next: Work 342, plan row 8e: "Bring your own car" section in
+  `docs/workbench/USER_GUIDE.md` and `.th.md` (file format, 3D model is
+  display only, demo walk-through: less downforce, more fuel, compare two
+  runs, Level-0/synthetic meaning). Docs only, Codex not needed.

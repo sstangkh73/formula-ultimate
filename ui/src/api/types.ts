@@ -21,6 +21,8 @@ export interface CompareResult {
   parameters?: Record<string, { unit: string; values: Array<number | null>; delta_from_first: Array<number | null> }>;
 }
 export interface Setup { setup_id?: string; name: string; study_id: string; parameters: Record<string, number>; [key: string]: unknown }
+export interface Vehicle { vehicle_id: string; name: string; description?: string; study_id: string; parameters: Record<string, number>; builtin: boolean; has_model: boolean; claim_level?: string; vehicle_sha256?: string; [key: string]: unknown }
+export interface VehicleFile { format: string; format_version: number; name: string; description?: string; study_id: string; parameters: Record<string, number> }
 export interface SweepRequest { study_id: string; base_parameters: Record<string, number>; axes: { name: string; values: number[] }[]; seed: number }
 export interface SweepPoint {
   index?: number;
