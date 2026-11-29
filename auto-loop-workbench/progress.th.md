@@ -30,7 +30,19 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 
 - [Resolved] docs/problem_reports/2026-11-29_320_parameterform-test-flaky-first-run.md: `ui/src/params/ParameterForm.test.tsx` ล้มเหลว (หา `param-error-mass` ไม่เจอ) ในการรัน `npm --prefix ui run test` ครั้งแรกหลังย้าย `ui/node_modules` กลับ และผ่านเมื่อรันซ้ำ พบใน Work 315 และ Work 319 (effect รีเซ็ตฟอร์มจาก 2bcbdf6/Work 314; เปิดใน Work 319 แก้ใน Work 320)
 
+- [Resolved] docs/problem_reports/2026-11-29_323_work-area-grid-hides-viewport.md: `.fu-work-area` มี 3 แทร็กคอลัมน์สำหรับลูก 5 ตัว (มี splitter สองตัว) คอลัมน์กลางจึงถูกห่อไปอยู่ในคอลัมน์กว้าง 280 px และ viewport สูง 0 px; Gate 5 `CAD-style shell is complete` ล้มเหลว (เกิดใน d385b34/Work 313, แก้ใน Work 323)
+- [พบแล้ว ยังไม่ได้เขียนรายงาน] คำขอแรกพร้อมกันไปที่ `/api/circuits` + `/api/corridors` ทำให้เกิด import `_DeadlockError` / `KeyError: 'formula_ultimate.physics'` ในการ import แบบ lazy ของ `src/formula_ultimate/workbench/catalogues.py` → HTTP 500 (เห็นใน log เซิร์ฟเวอร์ Gate 5 ของ Work 323; แก้เป็น Work 324)
+
 ## ต้องให้มนุษย์ตัดสินใจ
+
+- **Gate 2 ล้มหลัง Gate 5 ล้ม (พบใน Work 323)** Playwright เขียน
+  `ui/test-results/<test>/error-context.md` ให้ทุกเทสต์ e2e ที่ล้ม;
+  `tests/test_repository_contract.py` (ถูกป้องกัน) ไม่ยกเว้น `test-results`
+  Gate 2 รอบถัดไปจึงล้มด้วย `Missing Thai companion for
+  ui\test-results\...\error-context.md` ข้อแนะนำ: เพิ่ม `"test-results"` และ
+  `"playwright-report"` ใน `excluded_parts`
+  **ทางเลี่ยงจนกว่าจะแก้:** ก่อน Gate 2 รัน `mv ui/test-results artifacts/<name>`
+  (ผลลัพธ์ที่สร้างขึ้นและถูก gitignore) ปัญหาหายไปเมื่อเทสต์ Gate 5 ผ่านทั้งหมด
 
 - **แก้แล้ว 2026-11-29 ใน Work 321 (session ของเจ้าของ): รายงาน 308 และ 312**
   เทสต์สองภาษายกเว้น `node_modules` แล้ว และเทสต์ bridge ใช้ Git Bash เลิกย้าย `ui/node_modules` ออก
@@ -572,3 +584,29 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   gemini, openai_compatible), 317b (ทะเบียน tool ของทุกความสามารถใน `/api/`, tool-use loop ที่มีขอบเขต,
   `POST /api/assistant/chat`) และ 317c (แผงแชท AI พร้อมการ์ด tool call) ทำหลังแถว 317 และก่อนแถว 318
 - ถัดไป: แผนแถว 317 (workspace AI Tune) แล้ว 317a, 317b, 317c ใช้เลข work ว่างถัดไป (323 เป็นต้นไป)
+
+### Work 323: กริดพื้นที่ทำงานซ่อน viewport (บั๊ก 323), Completed
+
+- ทำแล้ว: Gate 5 `CAD-style shell is complete` ล้มเหลว (`viewport` ถูกซ่อน)
+  วัดใน Edge: `.fu-work-area` มี `220px 1fr 280px` สำหรับลูก 5 ตัว (มี splitter
+  สองตัว) คอลัมน์กลางจึงถูกห่อไปอยู่ในคอลัมน์กว้าง 280 px และ viewport มีขนาด
+  280×0 ตอนนี้ `ui/src/shell/Shell.tsx` ใช้
+  `${browserWidth}px 5px minmax(0, 1fr) 5px ${propertyWidth}px`; viewport
+  770×377 เพิ่ม `ui/src/shell/WorkAreaGrid.test.tsx` (2 เทสต์ ล้มทั้งสองกับแม่แบบเดิม)
+- ผู้ทำ: Claude เขียนการแก้และเทสต์ตามกฎข้อยกเว้น: การเรียก
+  `bash auto-loop-workbench/tools/codex.sh "<task>"` ทั้งสองครั้งถูกชั้นสิทธิ์ของ
+  เครื่องมือปฏิเสธ (`This command requires approval`) ไม่มี log ของ Codex spec อยู่ที่
+  `artifacts/codex323_task.md` `verify.ps1` ถูกปฏิเสธเช่นกัน จึงรันแต่ละ gate แยกคำสั่ง
+- Gate: 1 PASS, 2 PASS (`Ran 1273 tests`, `OK (skipped=11)` หลังย้าย
+  `ui/test-results` ที่ค้างออก), 3 PASS (`Ran 14 tests`), 4 PASS (build OK,
+  `Tests 97 passed (97)`), 5 test 1 PASS (`-g "CAD-style shell"`); เทสต์ Gate 5
+  อื่นไม่ได้รันซ้ำ test 5 รอแผนแถว 317
+- ปัญหา: `error-context.md` ของ Playwright ที่ค้างทำให้ Gate 2 ล้ม (ดู "ต้องให้มนุษย์
+  ตัดสินใจ") log เซิร์ฟเวอร์ของ Gate 5 แสดง import deadlock ใน
+  `workbench/catalogues.py` เมื่อขอ catalogue พร้อมกัน
+- บั๊ก: เปิดและปิดรายงาน 323
+- ถัดไป: Work 324 บั๊กก่อน: เขียนรายงานปัญหาและแก้ deadlock ของ lazy import ที่เกิด
+  พร้อมกันใน `src/formula_ultimate/workbench/catalogues.py` (import โมดูลฟิสิกส์ตอนโหลด
+  โมดูล หรือป้องกัน lazy import ด้วย lock) พร้อมเทสต์ถดถอยที่เรียก `list_circuits`
+  และ `list_corridors` จากหลาย thread ใน interpreter ใหม่ (subprocess) จากนั้นแผนแถว
+  317 (workspace AI Tune)

@@ -372,7 +372,7 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
       {error && <div role="alert" className="fu-api-error">{error}</div>}
       <div
         className="fu-work-area"
-        style={{ gridTemplateColumns: `${browserWidth}px 1fr ${propertyWidth}px` }}
+        style={{ gridTemplateColumns: `${browserWidth}px 5px minmax(0, 1fr) 5px ${propertyWidth}px` }}
       >
         <BrowserTree
           studies={studies}
