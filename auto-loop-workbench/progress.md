@@ -949,3 +949,29 @@ Open and resolved problem reports for workbench work. Format:
 - Next for the loop: Phase 8 in row order 8a, 8b, 8c, 8d, 8e. Codex writes
   the code, Claude reviews. The 3D model is display only; vehicle values stay
   synthetic and generic. Still open from row 319: demo setups and screenshots.
+
+### Work 338: Level-0 downforce lap model `aero_lap` (plan row 8a), Completed
+
+- Done: new `src/formula_ultimate/physics/aero_lap.py` (corner and top-speed
+  closed forms, synthetic four-corner circuit 2800 m x 800 m, about 7039 m,
+  forward/backward speed passes with downforce, drag, rolling resistance and
+  one mu, fuel in litres with lap-start mass, `fuel_exhausted`, per-lap
+  energy residual) and `tests/test_aero_lap.py` (10 tests).
+- Who: Codex wrote the model and tests (`artifacts/codex338_task.md`, logs
+  `.loop/codex/20261129-224039.log` and `20261129-224517.log`). Claude
+  reviewed, sent back missing tests (fuel accounting, speed limits, more-fuel
+  trend, exhaustion telemetry) and the default-only circuit name.
+- Gates: `tests.test_aero_lap` 10 OK; acceptance `AeroLapPhysics` 4 OK;
+  `-RegressionOnly` exit 0 (Gate 1 PASS, Gate 2 `Ran 1340 tests` `OK (skipped=11)`).
+  Full verify not run (no API/UI change); Gate 3 vehicle suite still fails
+  until 8b/8c.
+- Decision: long straights so less downforce raises the maximum speed (the
+  acceptance trend); demo vehicle values for 8c can follow the test reference
+  (750 kg, CdA 1.1, ClA 3.0, mu 1.6, 400 kW, eff 0.30, 3.2e7 J/L, 0.75 kg/L),
+  which uses about 1-30 L per lap.
+- Problems: Bash commands chaining `git status`/`pwsh`/`echo $?` needed
+  approval, and a Bash heredoc append failed to parse; run commands one at a
+  time and append to progress with the Edit tool.
+- Bugs: none.
+- Next: Work 339, plan row 8b: study `aero_lap_race` in the registry and
+  executor (telemetry downsampled to at most 5000 points).
