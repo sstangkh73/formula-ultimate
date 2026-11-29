@@ -35,6 +35,8 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 
 ## ต้องให้มนุษย์ตัดสินใจ
 
+- **แก้แล้ว 2026-11-29 ใน Work 326 (session ของเจ้าของ):** เทสต์สองภาษายกเว้น `test-results` และ
+  `playwright-report` แล้ว เลิกย้าย `ui/test-results` ออก ข้อด้านล่างเก็บไว้เป็นประวัติ
 - **Gate 2 ล้มหลัง Gate 5 ล้ม (พบใน Work 323)** Playwright เขียน
   `ui/test-results/<test>/error-context.md` ให้ทุกเทสต์ e2e ที่ล้ม;
   `tests/test_repository_contract.py` (ถูกป้องกัน) ไม่ยกเว้น `test-results`
@@ -658,3 +660,22 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - ถัดไป: Work 326 บั๊กก่อน: รายงานปัญหาและแก้ shortcut `r` ที่ flaky (เก็บ handler ใน ref
   ที่อัปเดตระหว่าง render หรือใน layout effect แล้วลงทะเบียนครั้งเดียว) พร้อม regression test
   ที่กด `r` ทันทีหลัง study โหลด จากนั้นแผนแถว 317a (ชั้น provider)
+
+### Work 326: ยกเว้นผลลัพธ์ของ Playwright จากเทสต์สองภาษา (session ของเจ้าของ), Completed
+
+- ทำแล้ว: `tests/test_repository_contract.py` ยกเว้น `test-results` และ `playwright-report` Gate 5 ที่ล้มจึงไม่ทำให้ Gate 2 รอบถัดไปล้มอีก
+- ผู้ทำ: Claude (session แบบโต้ตอบกับเจ้าของโปรเจกต์)
+
+### Work 327: สัญญา acceptance ของ Phase 5b และสิ่งที่ต้องส่ง (session ของเจ้าของ), Completed
+
+- เหตุผล: ลูปถึงสถานะ "goal met" ในรอบที่ 3 ของการรันหลัง Work 322 (ผ่านทั้ง 5 gate) จึงหยุดก่อน Phase 5b และแถวสิ่งที่ต้องส่ง
+  ซึ่งยังไม่มีเทสต์ acceptance
+- ทำแล้ว: ไฟล์ acceptance ใหม่ที่ถูกป้องกัน `acceptance/test_workbench_ai_tools.py` (provider, tool, แชท; 7 เทสต์),
+  `acceptance/test_workbench_handin.py` (สคริปต์เปิดโปรแกรม, คู่มือสองภาษา; 2 เทสต์) และ `acceptance/e2e/ai-chat.spec.ts`
+  (แชท AI พร้อมการ์ด tool call); `GOAL.md` (+ `.th.md`) หัวข้อ "Assistant providers and tools", "Hand-in" และ test id ของแชท AI;
+  เทสต์ assistant เดิมล้าง key ของทุกเจ้าก่อนตรวจ 503
+- สถานะที่คาดไว้: Gate 3 fail 9 เทสต์ (404 ของ endpoint ใหม่, ไม่มีไฟล์สิ่งที่ต้องส่ง) จนกว่าจะสร้างแถว 317a, 317b และ 319;
+  Gate 5 fail เทสต์แชทใหม่จนกว่าจะสร้างแถว 317c
+- ผู้ทำ: Claude (session แบบโต้ตอบกับเจ้าของโปรเจกต์)
+- ถัดไป: เทสต์ปุ่ม `r` ที่ไม่เสถียรที่ลูปบันทึกไว้ (ถ้ายังเจอ) แล้วแผนแถว 317a, 317b, 317c แล้วตรวจ 318 และสิ่งที่ต้องส่ง 319
+  ใช้เลข work ว่างถัดไป (328 เป็นต้นไป)

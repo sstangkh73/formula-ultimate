@@ -56,6 +56,42 @@ causes an HTTP 500 and is never hidden.
 | `POST /api/optimizations`, `GET /api/optimizations/{id}` | body `{"study_id", "base_parameters", "variables": [{"name", "minimum", "maximum"}], "budget", "seed"}`; variable bounds inside the study bounds (422 otherwise). Result: `status`, `metric`, `direction`, `baseline` (`parameters`, `metric_value`), `best` (`parameters`, `metric_value`, `run_id`), `evaluations` (each `parameters`, `metric_value`, `run_id`). At most `budget` evaluations including the baseline; every evaluated variable within its bounds; `best` no worse than `baseline`; same request → same `best`. Numpy only. |
 | `POST /api/assistant/explain` | body `{"run_id"}`. With `FU_ASSISTANT_PROVIDER=fake`: 200 with `provider` = `fake`, non-empty `text`, `suggestions` (each `parameter` from the study, `value` within bounds, `rationale`), and `evidence_note` stating suggestions are untested until run. Provider `anthropic` (default when `ANTHROPIC_API_KEY` is set) uses the official `anthropic` SDK, model from `FU_ASSISTANT_MODEL` (default `claude-sonnet-5-5`). No provider available → 503 whose `detail` names `ANTHROPIC_API_KEY`. Unknown run → 404. |
 
+## Assistant providers and tools (Gate 3, added by Work 327)
+
+Owner amendment, 2026-11-29: the assistant works with the API of any vendor,
+and the AI can use every internal tool (plan Phase 5b). Tested by
+`acceptance/test_workbench_ai_tools.py`. No test calls a real vendor API.
+
+| Endpoint | Contract |
+|---|---|
+| `GET /api/assistant/providers` | list; each item `provider`, `configured` (bool), `default_model` (str), `key_env` (list of environment variable names). Contains `fake`, `anthropic`, `openai`, `gemini`, `openai_compatible`. `fake` is always configured. `anthropic` lists `ANTHROPIC_API_KEY`, `openai` lists `OPENAI_API_KEY`. A provider is configured when one of its keys is set (a local `openai_compatible` endpoint at `FU_ASSISTANT_BASE_URL` may need none). No response ever contains a key value. |
+| `GET /api/assistant/tools` | list; each tool `name` (unique, `[a-zA-Z0-9_-]{1,64}`), `description`, `input_schema` (JSON schema with `"type": "object"`), `api` (non-empty list of `"METHOD /path"` strings using the app's route templates). Every `/api/` route except `/api/health` and `/api/assistant/...` appears in some tool's `api`. |
+| `POST /api/assistant/chat` | body `{"messages": [{"role", "content"}], "provider"?, "model"?, "max_tool_calls"?}`. `max_tool_calls` is 0 to 12 (default 12); otherwise 422 naming `max_tool_calls`. Unknown provider → 422. A named provider that is not configured → 503 naming its key variable. No provider at all → 503 naming `ANTHROPIC_API_KEY`. Success → 200 with `provider`, `model`, `reply` (non-empty), `claim_level` (contains `Level-0`) and `tool_calls` (each `name`, `arguments` object, and `result` or `error`). Tools run through the same run manager as users; tool errors are returned to the model, never an HTTP 500. |
+
+Provider selection: `provider` in the request, else `FU_ASSISTANT_PROVIDER`,
+else the first configured vendor in the order `anthropic`, `openai`,
+`gemini`, `openai_compatible`. Keys come only from the environment
+(`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `GOOGLE_API_KEY`,
+`FU_ASSISTANT_API_KEY`), with `FU_ASSISTANT_MODEL` and `FU_ASSISTANT_BASE_URL`.
+
+The `fake` provider is deterministic and offline, and it uses real tools: when
+the last user message names a study id, it calls the tool that starts a run of
+that study with defaults, waits for the run, and replies with the run id and
+the primary metric value from that run; otherwise it calls the tool that lists
+studies and replies with their ids. With `max_tool_calls` 0 it calls no tool.
+
+## Hand-in (Gate 3, added by Work 327)
+
+Tested by `acceptance/test_workbench_handin.py`:
+`scripts/run_workbench.ps1` builds the UI with npm and starts
+`formula_ultimate.workbench` on `127.0.0.1` in one command, and parses
+without errors. `docs/workbench/USER_GUIDE.md` and its Thai companion
+`USER_GUIDE.th.md` are real guides (more than 60 lines each). The English
+guide covers the start script, every workspace (Setup, Circuit, Simulate,
+Results, AI Tune), the Level-0 meaning, and the assistant settings
+(`FU_ASSISTANT_PROVIDER`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
+`GEMINI_API_KEY`, `FU_ASSISTANT_BASE_URL`, `openai_compatible`).
+
 ## UI contract (Gates 4 and 5)
 
 `ui/` is a Vite + React + TypeScript app with `build` and `test` scripts and
@@ -83,6 +119,13 @@ assets). The e2e spec in `acceptance/e2e/` addresses elements by these
 - Tuning: `sweep-start` and `sweep-result`; AI Tune workspace with
   `optimizer-start`, `optimizer-best` (shows a number when done),
   `assistant-explain` and `assistant-text`.
+- AI chat (Work 327, `acceptance/e2e/ai-chat.spec.ts`): in the AI Tune
+  workspace, `assistant-provider-select` (a `<select>` whose option values
+  are provider ids, including `fake`), `assistant-chat-input`,
+  `assistant-chat-send`, one `assistant-chat-reply` per answer, one
+  `assistant-chat-provider` per answer showing which provider answered, and
+  one `tool-call-card` per tool call. A run the AI starts appears in
+  `run-history` as a `run-item`.
 - Dark theme (body background luminance below 0.2), no horizontal page
   scroll at 1280×800, no uncaught page errors.
 

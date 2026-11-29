@@ -137,6 +137,11 @@ corridor สังเคราะห์ ทุก study แสดงข้อน
 | 317b | **ทะเบียน tool และ agent loop** ความสามารถภายในทุกอย่างเป็น tool ที่มี JSON schema สร้างจากฟังก์ชันเดียวกับที่ HTTP API ใช้: แสดงรายการ study, ดู schema ของ study, แสดงรายการสนามและ corridor, เริ่มรัน, ดูรัน, รอรัน, แสดงรายการรัน, ดู telemetry (ลดจุด), เทียบรัน, บันทึก แสดงรายการ และดู setup, เริ่มและอ่าน sweep, เริ่มและอ่าน optimization, อธิบายรัน มีเทสต์ที่ fail ถ้ามี route `/api/` (ยกเว้น health, ไฟล์ static และ assistant เอง) ที่ไม่มี tool `POST /api/assistant/chat` รับข้อความและรัน tool-use loop ที่มีขอบเขต (ไม่เกิน 12 tool call และเริ่มรันไม่เกิน 50 รันต่อคำขอ ตั้งให้ต่ำกว่านี้ได้) ด้วย tool calling แบบ native ของแต่ละเจ้า (Anthropic tool use, OpenAI function calling, Gemini function declarations; endpoint แบบ compatible ใช้รูปแบบ OpenAI) คืนคำตอบพร้อม tool call ทุกตัว อาร์กิวเมนต์ ผล และ error error ของ tool และรันที่ invalid ส่งกลับให้โมเดลเป็นผล ไม่กลายเป็น HTTP 500 ผลทุกชิ้นที่โมเดลเห็นมีป้าย Level-0 | บทสนทนา tool-use ของ `fake` ที่เขียนสคริปต์ไว้ และ reply tool-call จำลองของทุก provider ผ่าน; เทสต์ครอบคลุม route ผ่าน |
 | 317c | **แชท AI ใน UI** แผงแชทใน workspace AI Tune: ตัวเลือก provider และ model (เลือกได้เฉพาะ provider ที่ตั้งค่าแล้ว ตัวที่ยังไม่ตั้งค่าแสดงว่าต้องตั้งตัวแปร environment ใด), ข้อความ, tool call ทุกตัวแสดงเป็นการ์ดพับได้พร้อมอาร์กิวเมนต์และผล, รันที่ AI เริ่มลิงก์เข้า run history และปุ่ม Stop คำขอที่จะเริ่มรันเกิน 20 รันต้องถามผู้ใช้ก่อน | เทสต์ Vitest ของแผงผ่าน; สัญญา e2e เดิมยังผ่าน |
 
+Acceptance (Work 327): แถว 317a และ 317b ตรวจโดย `auto-loop-workbench/acceptance/test_workbench_ai_tools.py`
+แถว 317c ตรวจโดย `acceptance/e2e/ai-chat.spec.ts` และแถว 319 ตรวจโดย `acceptance/test_workbench_handin.py`
+(`scripts/run_workbench.ps1`, `docs/workbench/USER_GUIDE.md` และ `USER_GUIDE.th.md`) สัญญาอยู่ใน
+`auto-loop-workbench/GOAL.md`
+
 กฎของ Phase 5b: API key อ่านจาก environment เท่านั้น ห้ามเขียนลงไฟล์ที่ track, log, บันทึกรัน หรือ HTTP response
 เทสต์ห้ามเรียก API จริงของผู้ให้บริการ AI เริ่มรัน Level-0 จริงผ่าน run manager เดียวกับผู้ใช้ ผลของมันจึงมีป้าย claim เดียวกัน
 

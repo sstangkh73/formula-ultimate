@@ -53,6 +53,35 @@ error ทางฟิสิกส์หรือตัวเลขระหว�
 | `POST /api/optimizations`, `GET /api/optimizations/{id}` | body `{"study_id", "base_parameters", "variables": [{"name", "minimum", "maximum"}], "budget", "seed"}`; ขอบเขตตัวแปรต้องอยู่ในขอบเขตของ study (ไม่เช่นนั้น 422) ผล: `status`, `metric`, `direction`, `baseline` (`parameters`, `metric_value`), `best` (`parameters`, `metric_value`, `run_id`), `evaluations` (แต่ละอันมี `parameters`, `metric_value`, `run_id`) จำนวน evaluation ไม่เกิน `budget` รวม baseline; ตัวแปรทุกค่าที่ประเมินอยู่ในขอบเขต; `best` ไม่แย่กว่า `baseline`; request เดิม → `best` เดิม ใช้แค่ numpy |
 | `POST /api/assistant/explain` | body `{"run_id"}` เมื่อ `FU_ASSISTANT_PROVIDER=fake`: 200 พร้อม `provider` = `fake`, `text` ไม่ว่าง, `suggestions` (แต่ละอันมี `parameter` จาก study, `value` ในขอบเขต, `rationale`) และ `evidence_note` ที่บอกว่าคำแนะนำยังไม่ได้ทดสอบจนกว่าจะรัน provider `anthropic` (ค่าเริ่มต้นเมื่อตั้ง `ANTHROPIC_API_KEY`) ใช้ SDK ทางการ `anthropic` โมเดลจาก `FU_ASSISTANT_MODEL` (ค่าเริ่มต้น `claude-sonnet-5-5`) ไม่มี provider ใช้ได้ → 503 โดย `detail` ระบุ `ANTHROPIC_API_KEY` รันที่ไม่รู้จัก → 404 |
 
+## Provider และ tool ของ assistant (Gate 3, เพิ่มโดย Work 327)
+
+แผนเพิ่มของเจ้าของ 2026-11-29: assistant ใช้ API ของทุกเจ้าได้ และ AI ใช้ tool ภายในได้ทั้งหมด (แผน Phase 5b)
+ทดสอบโดย `acceptance/test_workbench_ai_tools.py` ไม่มีเทสต์ใดเรียก API จริงของผู้ให้บริการ
+
+| Endpoint | สัญญา |
+|---|---|
+| `GET /api/assistant/providers` | list แต่ละรายการมี `provider`, `configured` (bool), `default_model` (str), `key_env` (list ชื่อตัวแปร environment) ต้องมี `fake`, `anthropic`, `openai`, `gemini`, `openai_compatible` `fake` ตั้งค่าแล้วเสมอ `anthropic` ระบุ `ANTHROPIC_API_KEY` และ `openai` ระบุ `OPENAI_API_KEY` provider ถือว่าตั้งค่าแล้วเมื่อมี key ตัวใดตัวหนึ่ง (endpoint `openai_compatible` ในเครื่องที่ `FU_ASSISTANT_BASE_URL` อาจไม่ต้องมี key) ไม่มี response ใดมีค่าของ key เลย |
+| `GET /api/assistant/tools` | list แต่ละ tool มี `name` (ไม่ซ้ำ, `[a-zA-Z0-9_-]{1,64}`), `description`, `input_schema` (JSON schema ที่มี `"type": "object"`), `api` (list ไม่ว่างของสตริง `"METHOD /path"` ตาม route template ของแอป) ทุก route ใน `/api/` ยกเว้น `/api/health` และ `/api/assistant/...` ต้องอยู่ใน `api` ของ tool ใด tool หนึ่ง |
+| `POST /api/assistant/chat` | body `{"messages": [{"role", "content"}], "provider"?, "model"?, "max_tool_calls"?}` `max_tool_calls` อยู่ระหว่าง 0 ถึง 12 (ค่าเริ่มต้น 12) ไม่เช่นนั้น 422 ที่ระบุ `max_tool_calls` provider ที่ไม่รู้จัก → 422 provider ที่ระบุแต่ยังไม่ตั้งค่า → 503 ที่ระบุตัวแปร key ของมัน ไม่มี provider เลย → 503 ที่ระบุ `ANTHROPIC_API_KEY` สำเร็จ → 200 พร้อม `provider`, `model`, `reply` (ไม่ว่าง), `claim_level` (มี `Level-0`) และ `tool_calls` (แต่ละอันมี `name`, `arguments` แบบ object และ `result` หรือ `error`) tool รันผ่าน run manager เดียวกับผู้ใช้ error ของ tool ส่งกลับให้โมเดล ไม่เป็น HTTP 500 |
+
+การเลือก provider: `provider` ในคำขอ ถ้าไม่มีใช้ `FU_ASSISTANT_PROVIDER` ถ้าไม่มีใช้เจ้าแรกที่ตั้งค่าแล้วตามลำดับ
+`anthropic`, `openai`, `gemini`, `openai_compatible` key มาจาก environment เท่านั้น (`ANTHROPIC_API_KEY`,
+`OPENAI_API_KEY`, `GEMINI_API_KEY` หรือ `GOOGLE_API_KEY`, `FU_ASSISTANT_API_KEY`) พร้อม `FU_ASSISTANT_MODEL`
+และ `FU_ASSISTANT_BASE_URL`
+
+provider `fake` ทำงานแบบ deterministic และ offline และใช้ tool จริง: เมื่อข้อความล่าสุดของผู้ใช้ระบุ study id
+มันเรียก tool ที่เริ่มรัน study นั้นด้วยค่าเริ่มต้น รอรันเสร็จ และตอบพร้อม run id และค่า primary metric จากรันนั้น
+ถ้าไม่ระบุ study จะเรียก tool ที่แสดงรายการ study และตอบด้วย id ของ study เมื่อ `max_tool_calls` เป็น 0 จะไม่เรียก tool ใดเลย
+
+## สิ่งที่ต้องส่ง (Gate 3, เพิ่มโดย Work 327)
+
+ทดสอบโดย `acceptance/test_workbench_handin.py`: `scripts/run_workbench.ps1` build UI ด้วย npm และเปิด
+`formula_ultimate.workbench` บน `127.0.0.1` ในคำสั่งเดียว และ parse ได้โดยไม่มี error `docs/workbench/USER_GUIDE.md`
+และฉบับไทย `USER_GUIDE.th.md` เป็นคู่มือจริง (มากกว่า 60 บรรทัดแต่ละไฟล์) คู่มือภาษาอังกฤษครอบคลุมสคริปต์เปิดโปรแกรม,
+ทุก workspace (Setup, Circuit, Simulate, Results, AI Tune), ความหมายของ Level-0 และการตั้งค่า assistant
+(`FU_ASSISTANT_PROVIDER`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `FU_ASSISTANT_BASE_URL`,
+`openai_compatible`)
+
 ## สัญญา UI (Gate 4 และ 5)
 
 `ui/` เป็นแอป Vite + React + TypeScript มี script `build` และ `test` และมี Playwright
@@ -74,6 +103,10 @@ error ทางฟิสิกส์หรือตัวเลขระหว�
 - สนาม: `track-map` (svg ที่มี `path`) สำหรับ `corridor_lap`
 - การปรับจูน: `sweep-start` และ `sweep-result`; workspace AI Tune ที่มี `optimizer-start`,
   `optimizer-best` (แสดงตัวเลขเมื่อเสร็จ), `assistant-explain` และ `assistant-text`
+- แชท AI (Work 327, `acceptance/e2e/ai-chat.spec.ts`): ใน workspace AI Tune มี `assistant-provider-select`
+  (`<select>` ที่ค่า option เป็น id ของ provider รวมถึง `fake`), `assistant-chat-input`, `assistant-chat-send`,
+  `assistant-chat-reply` หนึ่งอันต่อคำตอบ, `assistant-chat-provider` หนึ่งอันต่อคำตอบที่แสดงว่า provider ใดตอบ
+  และ `tool-call-card` หนึ่งใบต่อ tool call รันที่ AI เริ่มต้องแสดงใน `run-history` เป็น `run-item`
 - ธีมมืด (ความสว่างของพื้นหลัง body ต่ำกว่า 0.2), ไม่มีการเลื่อนหน้าแนวนอนที่ 1280×800, ไม่มี page error
   ที่ไม่ถูกจับ
 

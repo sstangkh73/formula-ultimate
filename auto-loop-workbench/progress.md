@@ -43,6 +43,9 @@ Open and resolved problem reports for workbench work. Format:
 
 ## Needs a human decision
 
+- **Resolved 2026-11-29 in Work 326 (owner session):** `test-results` and
+  `playwright-report` are now excluded by the bilingual test. Stop moving
+  `ui/test-results` aside. The bullet below is kept as history.
 - **Gate 2 fails after a failed Gate 5 (seen in Work 323).** Playwright
   writes `ui/test-results/<test>/error-context.md` for each failed e2e test;
   `tests/test_repository_contract.py` (protected) does not exclude
@@ -756,3 +759,29 @@ Open and resolved problem reports for workbench work. Format:
   shortcut (keep the handler in a ref updated during render or in a layout
   effect, register once), with a regression test that presses `r` right
   after the study loads. Then plan row 317a (provider layer).
+
+### Work 326: exclude Playwright output from the bilingual test (owner session), Completed
+
+- Done: `tests/test_repository_contract.py` excludes `test-results` and
+  `playwright-report`, so a failed Gate 5 no longer breaks the next Gate 2.
+- Who: Claude (interactive session with the project owner).
+
+### Work 327: acceptance contract for Phase 5b and hand-in (owner session), Completed
+
+- Why: the loop reached "goal met" in iteration 3 of the run started after
+  Work 322 (all five gates passed), so it stopped before Phase 5b and the
+  hand-in row, which had no acceptance tests.
+- Done: new protected acceptance files
+  `acceptance/test_workbench_ai_tools.py` (providers, tools, chat; 7 tests),
+  `acceptance/test_workbench_handin.py` (start script, bilingual user guide;
+  2 tests) and `acceptance/e2e/ai-chat.spec.ts` (AI chat with tool-call cards);
+  `GOAL.md` (+ `.th.md`) sections "Assistant providers and tools", "Hand-in"
+  and the AI chat test ids; the existing assistant test now clears every
+  vendor key before its 503 check.
+- Expected state: Gate 3 fails 9 tests (404 for the new endpoints, missing
+  hand-in files) until rows 317a, 317b and 319 are built; Gate 5 fails the
+  new chat test until row 317c is built.
+- Who: Claude (interactive session with the project owner).
+- Next: the flaky `r` shortcut test the loop noted (if still seen), then plan
+  rows 317a, 317b, 317c, then 318 checks and 319 hand-in, using the next free
+  work number (328 onward).

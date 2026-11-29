@@ -311,7 +311,11 @@ class WorkbenchContract(unittest.TestCase):
     # assistant -----------------------------------------------------------
     def test_assistant(self) -> None:
         run = self.run_default("full_race")
-        saved = {k: os.environ.get(k) for k in ("FU_ASSISTANT_PROVIDER", "ANTHROPIC_API_KEY")}
+        # Work 327: with any-vendor auto-selection, every vendor key must be cleared
+        # before the "no provider available" check.
+        keys = ("FU_ASSISTANT_PROVIDER", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY",
+                "GOOGLE_API_KEY", "FU_ASSISTANT_API_KEY", "FU_ASSISTANT_BASE_URL")
+        saved = {k: os.environ.get(k) for k in keys}
         try:
             os.environ["FU_ASSISTANT_PROVIDER"] = "fake"
             response = self.client.post("/api/assistant/explain", json={"run_id": run["run_id"]})
@@ -328,8 +332,8 @@ class WorkbenchContract(unittest.TestCase):
                 self.assertTrue(s["rationale"].strip())
             missing = self.client.post("/api/assistant/explain", json={"run_id": "does-not-exist"})
             self.assertEqual(missing.status_code, 404)
-            os.environ.pop("FU_ASSISTANT_PROVIDER", None)
-            os.environ.pop("ANTHROPIC_API_KEY", None)
+            for k in keys:
+                os.environ.pop(k, None)
             unavailable = self.client.post("/api/assistant/explain", json={"run_id": run["run_id"]})
             self.assertEqual(unavailable.status_code, 503)
             self.assertIn("ANTHROPIC_API_KEY", unavailable.text)

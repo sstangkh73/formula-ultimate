@@ -148,6 +148,13 @@ before row 318. Rows are labels; use the next free work number for each.
 | 317b | **Tool registry and agent loop.** Every internal capability becomes a tool with a JSON schema, generated from the same functions the HTTP API uses: list studies, get a study schema, list circuits and corridors, start a run, get a run, wait for a run, list runs, get telemetry (downsampled), compare runs, save, list and get setups, start and read sweeps, start and read optimizations, explain a run. A test fails if an `/api/` route other than health, static files and the assistant itself has no tool. `POST /api/assistant/chat` takes messages and runs a bounded tool-use loop (at most 12 tool calls and 50 started runs per request, configurable lower) with each provider's native tool calling (Anthropic tool use, OpenAI function calling, Gemini function declarations; compatible endpoints use the OpenAI format). It returns the reply plus every tool call with its arguments, result and error. Tool errors and invalid runs go back to the model as results and never become HTTP 500. Every result the model sees carries the Level-0 claim label. | scripted `fake` tool-use conversations and mocked provider tool-call replies pass for every provider; route-coverage test passes |
 | 317c | **AI chat in the UI.** AI Tune workspace chat panel: provider and model picker (only configured providers can be chosen; an unconfigured one shows which environment variable to set), messages, every tool call shown as a collapsible card with arguments and result, runs started by the AI linked into run history, and a Stop button. A request that would start more than 20 runs asks the user first. | Vitest tests for the panel pass; the existing e2e contract still passes |
 
+Acceptance (Work 327): rows 317a and 317b are checked by
+`auto-loop-workbench/acceptance/test_workbench_ai_tools.py`, row 317c by
+`acceptance/e2e/ai-chat.spec.ts`, and row 319 by
+`acceptance/test_workbench_handin.py` (`scripts/run_workbench.ps1`,
+`docs/workbench/USER_GUIDE.md` and `USER_GUIDE.th.md`). The contract is in
+`auto-loop-workbench/GOAL.md`.
+
 Rules for Phase 5b: API keys are read from the environment only and never
 written to tracked files, logs, run records or HTTP responses. Tests never call
 a real vendor API. The AI starts real Level-0 runs through the same run manager
