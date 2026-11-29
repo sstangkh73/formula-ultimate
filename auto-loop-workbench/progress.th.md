@@ -28,6 +28,8 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - [Open] docs/problem_reports/2026-11-29_308_bridge-test-resolves-wsl-bash.md: `tests/test_workbench_loop_failover.py::CodexBridgeTest` รัน `shutil.which("bash")` ซึ่งใน environment ของ runner คือตัวเรียก WSL (`WindowsApps\bash.EXE`) ที่เปิด path แบบ Windows ไม่ได้ Gate 2 จึงล้มทุกครั้งที่ runner รัน verify (เกิดใน dbb2904/Work 307, ต้องให้เจ้าของแก้, เปิดใน Work 308)
 - [Open] docs/problem_reports/2026-11-29_312_bilingual-test-scans-ui-node-modules.md: `tests/test_repository_contract.py::test_every_english_markdown_has_a_thai_companion` สแกน `ui/node_modules` ที่ถูก gitignore และล้ม 177 subtest จาก README ของ vendor ทำให้ verify เต็มผ่านไม่ได้เมื่อติดตั้ง dependency ของ UI (ขัดกันระหว่าง 6b2d4cd และ a468cfd/Work 300; ต้องให้เจ้าของแก้; เปิดใน Work 312)
 
+- [Open] docs/problem_reports/2026-11-29_320_parameterform-test-flaky-first-run.md: `ui/src/params/ParameterForm.test.tsx` ล้มเหลว (หา `param-error-mass` ไม่เจอ) ในการรัน `npm --prefix ui run test` ครั้งแรกหลังย้าย `ui/node_modules` กลับ และผ่านเมื่อรันซ้ำ พบใน Work 315 และ Work 319 (การทดสอบจาก 2bcbdf6/Work 314; วางแผนแก้เป็น Work 320; เปิดใน Work 319)
+
 ## ต้องให้มนุษย์ตัดสินใจ
 
 - **Gate 2 ล้มเมื่อมี `ui/node_modules` (เปิดใน Work 312)** ดูรายงาน 312
@@ -497,3 +499,36 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   `GET /api/sweeps/{id}`) มี `sweep-start` และ `sweep-result` และ heatmap (2D)
   หรือเส้น (1D) ของ metric หลัก อ่าน e2e spec ว่าใช้ `sweep-start`/`sweep-result`
   อย่างไรก่อนเขียนงานให้ Codex
+
+### Work 319: แผง sweep และ heatmap ของ metric หลัก, Completed
+
+- ทำแล้ว: `ui/src/sweep/` (`grid.ts` linspace, แกนเริ่มต้น ±20 % ตัดให้อยู่ในขอบเขต,
+  การตรวจแกนพร้อมขีดจำกัด 400 จุด, สีที่ขึ้นกับทิศทาง, `heatmapCells` ตามลำดับ
+  row-major ของ API `index = i0*len(axis1)+i1`; `SweepPanel.tsx` `sweep-panel`/
+  `sweep-start` ในแผงคุณสมบัติของ Simulate; `SweepResult.tsx` `sweep-result` ใน
+  วิวพอร์ตของ Simulate มี `sweep-status`, 1D `sweep-line`, 2D `sweep-heatmap`/
+  `sweep-cell`, `sweep-best`, `sweep-table`, `sweep-close`) Shell ส่ง POST และ poll
+  ด้วยตัวนับ generation และล้าง timeout; ribbon "1D/2D sweep" ตั้งจำนวนแกน
+  การทดสอบ Vitest ใหม่ 10 รายการ (รวม 92)
+- ผู้ทำ: Codex เขียน (`artifacts/codex319_task.md`, log
+  `.loop/codex/20261129-081638.log`) และรอบแก้หลังรีวิว (`artifacts/codex319_fix.md`,
+  ผล `artifacts/codex319_fix_out.txt`): แถว/คอลัมน์ของ heatmap สลับกันซึ่งการทดสอบ
+  2×2 มองไม่เห็น, span หน่วย `J` เปล่าที่ทำให้ `Shell.test.tsx` ที่ถูกป้องกันล้ม
+  (`getByText('J')`), draft รีเซ็ตทุกครั้งที่แก้ฟอร์ม, 2D ถูกบังคับเป็น 1D ก่อนโหลด study,
+  การเปลี่ยน study จาก browser tree ไม่ล้าง sweep, timeout ของ poll ไม่ถูกล้าง, JSX แน่น,
+  เลขคณิตและจังหวะเวลาในการทดสอบผิด Claude เขียน spec รีวิว และเขียนเอกสาร
+  Codex แก้ไฟล์แผนอีกครั้ง (ตั้ง `Stopped` เพราะรัน Vitest ไม่ได้) และเขียนร่างผล
+  Claude คืนค่าแผนและเขียนผลใหม่ ให้บอก Codex ชัดเจนว่าห้ามแตะ `docs/`
+- Gates: 1 PASS, 2 PASS เมื่อย้าย `ui/node_modules` ออก (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (build OK มีคำเตือนขนาด chunk,
+  `Tests 92 passed`; ดูการรันที่ flaky ด้านล่าง) 5 ไม่ได้รัน
+- ปัญหา: การรัน Vitest ครั้งแรกหลังย้าย `node_modules` กลับ ล้มที่
+  `ParameterForm.test.tsx` (หา `param-error-mass` ไม่เจอ) รันซ้ำ 3 ครั้งผ่าน เป็นครั้งที่สอง
+  (ครั้งแรกใน Work 315) จึงเปิดรายงาน 320 e2e spec คลิก `sweep-start` ใน workspace
+  Simulate ทันทีหลัง run ดังนั้น UI ของ sweep ต้องอยู่ที่นั่น
+- บั๊ก: เปิด `2026-11-29_320_parameterform-test-flaky-first-run.md`
+- ถัดไป: Work 320 บั๊กมาก่อน: แก้การทดสอบ ParameterForm ที่ flaky ในโค้ด UI (ไฟล์
+  ทดสอบถูกป้องกัน; ทำซ้ำโดยล้าง cache ของ Vite/Vitest ตรวจว่า effect รีเซ็ต `[study]`
+  ของ Shell ล้าง `touched` ช้าหรือไม่) พร้อมการทดสอบ regression ใหม่ จากนั้น Work 321
+  แผนแถว "317": workspace AI Tune (`optimizer-start`, ความคืบหน้าสด, `optimizer-best`;
+  `assistant-explain`, `assistant-text`, แสดง provider, ข้อเสนอ → run ใหม่)

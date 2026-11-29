@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { HelpCircle } from 'lucide-react';
-import { isTerminal, type Circuit, type Corridor, type RunRecord, type Setup, type Study } from '../api/types';
+import { isTerminal, type Circuit, type Corridor, type RunRecord, type Setup, type Study, type SweepRequest, type SweepResult } from '../api/types';
 import type { Telemetry } from '../api/types';
 import { defaultDraft, parseParameterValue, parseSeed } from '../params/validation';
 import type { RunClient } from '../run/useRunManager';
@@ -23,6 +23,8 @@ import type { ViewFace } from '../viewport3d/scene';
 import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 import { SetupsPanel } from '../setups/SetupsPanel';
 import { ComparePanel } from '../results/ComparePanel';
+import { SweepPanel } from '../sweep/SweepPanel';
+import { SweepResult as SweepResultPanel } from '../sweep/SweepResult';
 import type { WorkspaceId } from './workspaces';
 import './shell.css';
 
@@ -42,11 +44,12 @@ interface ShellProps {
   catalogueClient?: { listCircuits?: () => Promise<Circuit[]>; listCorridors?: () => Promise<Corridor[]> };
   setupClient?: { createSetup?: (body: { name: string; study_id: string; parameters: Record<string, number> }) => Promise<Setup>; listSetups?: () => Promise<Setup[]> };
   compareClient?: { compareRuns?: (ids: string[]) => Promise<import('../api/types').CompareResult>; getTelemetry?: (id: string) => Promise<Telemetry> };
+  sweepClient?: { createSweep?: (body: SweepRequest) => Promise<SweepResult>; getSweep?: (id: string) => Promise<SweepResult> };
   pollIntervalMs?: number;
   createRenderer3D?: RendererFactory;
 }
 
-export function Shell({ studies, selectedStudyId, onStudyChange, error, runClient = {}, catalogueClient, setupClient, compareClient, pollIntervalMs, createRenderer3D }: ShellProps) {
+export function Shell({ studies, selectedStudyId, onStudyChange, error, runClient = {}, catalogueClient, setupClient, compareClient, sweepClient, pollIntervalMs, createRenderer3D }: ShellProps) {
   const [workspace, setWorkspace] = useState<WorkspaceId>('simulate');
   const [logs, setLogs] = useState<string[]>([]);
   const [browserWidth, setBrowserWidth] = useState(220);
@@ -62,6 +65,13 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
   const [seed, setSeed] = useState('0');
   const [appliedSeed, setAppliedSeed] = useState('0');
   const [touched, setTouched] = useState<Set<string>>(new Set());
+  const [sweepDimensions, setSweepDimensions] = useState<1 | 2>(1);
+  const [sweep, setSweep] = useState<SweepResult | null>(null);
+  const [sweepError, setSweepError] = useState<string | null>(null);
+  const [sweepLoading, setSweepLoading] = useState(false);
+  const [sweepVisible, setSweepVisible] = useState(false);
+  const sweepGeneration = useRef(0);
+  const sweepTimeout = useRef<number | null>(null);
   const log = useCallback(
     (message: string) => setLogs((lines) => [...lines, `${new Date().toLocaleTimeString()} ${message}`]),
     [],
@@ -197,6 +207,20 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
     return { values, errors, seed: seedResult.value };
   }, [draft, seed, study]);
   const markAllTouched = useCallback(() => setTouched(new Set([...(study?.parameters.map((item) => item.name) ?? []), 'seed'])), [study]);
+  const clearSweepTimeout = useCallback(() => {
+    if (sweepTimeout.current !== null) {
+      window.clearTimeout(sweepTimeout.current);
+      sweepTimeout.current = null;
+    }
+  }, []);
+  useEffect(() => {
+    sweepGeneration.current += 1;
+    clearSweepTimeout();
+    setSweep(null);
+    setSweepError(null);
+    setSweepLoading(false);
+    setSweepVisible(false);
+  }, [clearSweepTimeout, selectedStudyId]);
   const onApply = useCallback(() => {
     markAllTouched();
     if (Object.keys(validation.errors).length > 0) return;
@@ -220,6 +244,77 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
     log('Stop requested');
     stop();
   }, [log, stop]);
+  const logSweepCompleted = useCallback((completed: SweepResult) => {
+    if (completed.best) log(`Sweep completed: ${completed.metric} best ${completed.best.metric_value} ${completed.metric_unit ?? ''}`);
+    else log(`Sweep completed: ${completed.metric} no completed point`);
+  }, [log]);
+  const onStartSweep = useCallback((axes: { name: string; values: number[] }[]) => {
+    markAllTouched();
+    if (!study || Object.keys(validation.errors).length > 0) return;
+    const createSweep = sweepClient?.createSweep;
+    const getSweep = sweepClient?.getSweep;
+    clearSweepTimeout();
+    sweepGeneration.current += 1;
+    const generation = sweepGeneration.current;
+    setSweepVisible(true);
+    setSweepLoading(true);
+    setSweep(null);
+    setSweepError(null);
+    if (!createSweep || !getSweep) {
+      const message = 'sweep API not available';
+      setSweepError(message);
+      setSweepLoading(false);
+      log(`Sweep error: ${message}`);
+      return;
+    }
+    const body: SweepRequest = { study_id: study.study_id, base_parameters: validation.values, axes, seed: validation.seed ?? 0 };
+    void createSweep(body).then((created) => {
+      if (generation !== sweepGeneration.current) return;
+      setSweep(created);
+      log(`Sweep started: ${created.sweep_id ?? 'unknown'} (${created.point_count ?? created.points.length} points)`);
+      if (created.status === 'completed') {
+        setSweepLoading(false);
+        logSweepCompleted(created);
+        return;
+      }
+      const poll = () => {
+        if (generation !== sweepGeneration.current) return;
+        void getSweep(created.sweep_id ?? '').then((updated) => {
+          if (generation !== sweepGeneration.current) return;
+          setSweep(updated);
+          if (updated.status === 'completed') {
+            setSweepLoading(false);
+            logSweepCompleted(updated);
+            return;
+          }
+          sweepTimeout.current = window.setTimeout(() => {
+            sweepTimeout.current = null;
+            poll();
+          }, pollIntervalMs ?? 500);
+        }).catch((reason: unknown) => {
+          if (generation !== sweepGeneration.current) return;
+          const message = reason instanceof Error ? reason.message : String(reason);
+          setSweepError(message);
+          setSweepLoading(false);
+          log(`Sweep error: ${message}`);
+        });
+      };
+      sweepTimeout.current = window.setTimeout(() => {
+        sweepTimeout.current = null;
+        poll();
+      }, pollIntervalMs ?? 500);
+    }).catch((reason: unknown) => {
+      if (generation !== sweepGeneration.current) return;
+      const message = reason instanceof Error ? reason.message : String(reason);
+      setSweepError(message);
+      setSweepLoading(false);
+      log(`Sweep error: ${message}`);
+    });
+  }, [clearSweepTimeout, log, logSweepCompleted, markAllTouched, pollIntervalMs, study, sweepClient, validation]);
+  useEffect(() => () => {
+    sweepGeneration.current += 1;
+    clearSweepTimeout();
+  }, [clearSweepTimeout]);
   const reloadSetups = useCallback(async () => {
     if (!setupClient?.listSetups) return;
     setSetupsLoading(true);
@@ -251,11 +346,15 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
 
   useShortcuts({ onRun, onStop, onFit });
 
-  const command = (label: string, action?: 'run' | 'stop') => {
+  const command = (label: string, action?: 'run' | 'stop' | 'sweep-1d' | 'sweep-2d') => {
     if (action === 'run') {
       onRun();
     } else if (action === 'stop') {
       onStop();
+    } else if (action === 'sweep-1d' || action === 'sweep-2d') {
+      const nextDimensions = action === 'sweep-1d' ? 1 : 2;
+      setSweepDimensions(nextDimensions);
+      log(`Sweep dimensions: ${nextDimensions}D`);
     } else {
       log(`${label} is not available yet`);
     }
@@ -320,7 +419,7 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
                 </div>
                 <CircuitCatalogue circuits={circuits} corridors={corridors} selectedCorridorId={selectedCorridor?.corridor_id ?? selectedCorridorId} onSelectCorridor={setSelectedCorridorId} loading={catalogueLoading} error={catalogueError} />
               </div>
-            ) : undefined}
+            ) : workspace === 'simulate' && sweepVisible ? <SweepResultPanel result={sweep} error={sweepError} loading={sweepLoading} study={study} onClose={() => setSweepVisible(false)} /> : undefined}
           />
           <Splitter
             orientation="horizontal"
@@ -359,6 +458,7 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
           onRun={onRun}
           onStop={onStop}
           runError={runError}
+          extra={workspace === 'simulate' ? <SweepPanel study={study} baseValues={validation.values} baseValid={Object.keys(validation.errors).length === 0} dimensions={sweepDimensions} onDimensionsChange={setSweepDimensions} busy={sweepLoading} onStart={onStartSweep} /> : undefined}
         />
       </div>
       <StatusBar studyId={selectedStudyId} claim={study?.claim_level ?? 'Level-0'} statusText={statusText} activeRunId={activeRunId} runs={runs} />

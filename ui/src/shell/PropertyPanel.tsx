@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Study } from '../api/types';
 import { Play, Square } from 'lucide-react';
 import { ParameterForm } from '../params/ParameterForm';
@@ -20,6 +21,7 @@ interface PropertyPanelProps {
   onRun: () => void;
   onStop: () => void;
   runError: string | null;
+  extra?: ReactNode;
 }
 
 export function PropertyPanel({
@@ -40,6 +42,7 @@ export function PropertyPanel({
   onRun,
   onStop,
   runError,
+  extra,
 }: PropertyPanelProps) {
   const study = studies.find((item) => item.study_id === selectedStudyId);
 
@@ -94,6 +97,7 @@ export function PropertyPanel({
           Stop
         </button>
       </div>
+      {extra}
     </aside>
   );
 }

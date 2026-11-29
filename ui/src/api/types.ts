@@ -22,7 +22,35 @@ export interface CompareResult {
 }
 export interface Setup { setup_id?: string; name: string; study_id: string; parameters: Record<string, number>; [key: string]: unknown }
 export interface SweepRequest { study_id: string; base_parameters: Record<string, number>; axes: { name: string; values: number[] }[]; seed: number }
-export interface SweepResult { sweep_id?: string; status: string; metric: string; points: { parameters: Record<string, number>; run_id: string; status: RunStatus; metric_value: number | null }[]; [key: string]: unknown }
+export interface SweepPoint {
+  index?: number;
+  parameters: Record<string, number>;
+  run_id: string;
+  status: RunStatus;
+  outcome?: string;
+  metric_value: number | null;
+  error?: string | null;
+  result_sha256?: string;
+}
+export interface SweepResult {
+  sweep_id?: string;
+  study_id?: string;
+  title?: string;
+  status: string;
+  metric: string;
+  metric_unit?: string;
+  direction?: Direction;
+  claim_level?: string;
+  base_parameters?: Record<string, number>;
+  axes?: { name: string; unit: string; values: number[] }[];
+  seed?: number;
+  created_at?: string;
+  counts?: Record<string, number>;
+  point_count?: number;
+  best?: { index: number; run_id: string; parameters: Record<string, number>; metric_value: number } | null;
+  points: SweepPoint[];
+  [key: string]: unknown;
+}
 export interface OptimizationRequest { study_id: string; base_parameters: Record<string, number>; variables: { name: string; minimum: number; maximum: number }[]; budget: number; seed: number }
 export interface OptimizationResult { optimization_id?: string; status: string; metric: string; direction: Direction; baseline: { parameters: Record<string, number>; metric_value: number | null }; best: { parameters: Record<string, number>; metric_value: number | null; run_id: string }; evaluations: { parameters: Record<string, number>; metric_value: number | null; run_id: string }[]; [key: string]: unknown }
 export interface AssistantSuggestion { parameter: string; value: number; rationale: string }

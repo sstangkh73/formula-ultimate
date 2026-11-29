@@ -5,7 +5,7 @@ export type WorkspaceId = 'setup' | 'circuit' | 'simulate' | 'results' | 'ai-tun
 export interface RibbonCommand {
   label: string;
   icon: LucideIcon;
-  action?: 'run' | 'stop';
+  action?: 'run' | 'stop' | 'sweep-1d' | 'sweep-2d';
 }
 
 export interface RibbonGroup {
@@ -61,8 +61,8 @@ export const workspaceDefinitions: Record<WorkspaceId, { label: string; groups: 
       {
         caption: 'Sweep',
         commands: [
-          { label: '1D sweep', icon: Gauge },
-          { label: '2D sweep', icon: Gauge },
+          { label: '1D sweep', icon: Gauge, action: 'sweep-1d' },
+          { label: '2D sweep', icon: Gauge, action: 'sweep-2d' },
         ],
       },
     ],

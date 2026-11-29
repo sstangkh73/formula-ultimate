@@ -1,7 +1,7 @@
 import { type WorkspaceId, workspaceDefinitions } from './workspaces';
 interface RibbonProps {
   workspace: WorkspaceId;
-  onCommand: (label: string, action?: 'run' | 'stop') => void;
+  onCommand: (label: string, action?: 'run' | 'stop' | 'sweep-1d' | 'sweep-2d') => void;
 }
 
 export function Ribbon({ workspace, onCommand }: RibbonProps) {

@@ -36,6 +36,8 @@ Open and resolved problem reports for workbench work. Format:
 
 - [Open] docs/problem_reports/2026-11-29_312_bilingual-test-scans-ui-node-modules.md: `tests/test_repository_contract.py::test_every_english_markdown_has_a_thai_companion` scans the gitignored `ui/node_modules` and fails 177 subtests on vendored READMEs, so the full verify cannot pass once UI dependencies are installed (conflict between 6b2d4cd and a468cfd/Work 300; needs the owner; opened in Work 312)
 
+- [Open] docs/problem_reports/2026-11-29_320_parameterform-test-flaky-first-run.md: `ui/src/params/ParameterForm.test.tsx` fails (`param-error-mass` not found) on the first `npm --prefix ui run test` after `ui/node_modules` moves back, passes on rerun; seen in Work 315 and Work 319 (test from 2bcbdf6/Work 314; fix planned as Work 320; opened in Work 319)
+
 ## Needs a human decision
 
 - **Gate 2 fails whenever `ui/node_modules` exists (opened Work 312).** See
@@ -569,3 +571,41 @@ Open and resolved problem reports for workbench work. Format:
   `GET /api/sweeps/{id}`) with `sweep-start` and `sweep-result`, and a
   heatmap (2D) or line (1D) of the primary metric. Read the e2e spec for how
   `sweep-start`/`sweep-result` are used before writing the Codex task.
+
+### Work 319: sweep panel and primary-metric heatmap, Completed
+
+- Done: `ui/src/sweep/` (`grid.ts` linspace, ±20 % default axes clamped to
+  bounds, axis validation with the 400-point limit, direction-aware colour,
+  `heatmapCells` in API row-major order `index = i0*len(axis1)+i1`;
+  `SweepPanel.tsx` `sweep-panel`/`sweep-start` in the Simulate property
+  panel; `SweepResult.tsx` `sweep-result` in the Simulate viewport with
+  `sweep-status`, 1D `sweep-line`, 2D `sweep-heatmap`/`sweep-cell`,
+  `sweep-best`, `sweep-table`, `sweep-close`). Shell POSTs and polls with a
+  generation counter and cleared timeouts; ribbon "1D/2D sweep" set the axis
+  count. 10 new Vitest tests (92 total).
+- Who: Codex wrote it (`artifacts/codex319_task.md`, log
+  `.loop/codex/20261129-081638.log`) and the review fixes
+  (`artifacts/codex319_fix.md`, output `artifacts/codex319_fix_out.txt`):
+  swapped heatmap rows/columns hidden by a 2×2 test, a bare `J` unit span
+  that broke the protected `Shell.test.tsx` (`getByText('J')`), drafts reset
+  on every form edit, 2D forced to 1D before studies loaded, browser-tree
+  study change did not clear the sweep, uncleared poll timeouts, dense JSX,
+  wrong test arithmetic and timing. Claude specified, reviewed, wrote docs.
+  Codex again edited the plan files (set `Stopped` because it cannot run
+  Vitest) and wrote result drafts; Claude restored the plan and rewrote the
+  results. Tell Codex explicitly not to touch `docs/`.
+- Gates: 1 PASS, 2 PASS with `ui/node_modules` parked (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (build OK with the
+  chunk-size warning, `Tests 92 passed`; see the flaky run below). 5 not run.
+- Problems: first Vitest run after moving `node_modules` back failed
+  `ParameterForm.test.tsx` (`param-error-mass` not found), 3 reruns passed.
+  Second occurrence (first in Work 315), so opened report 320. The e2e spec
+  clicks `sweep-start` in the Simulate workspace right after a run, so the
+  sweep UI must stay there.
+- Bugs: opened `2026-11-29_320_parameterform-test-flaky-first-run.md`.
+- Next: Work 320, bugs first: fix the flaky ParameterForm test in UI code
+  (test file protected; reproduce with a cleared Vite/Vitest cache, check
+  whether the Shell `[study]` reset effect clears `touched` late), with a
+  new regression test. Then Work 321, plan row "317": AI Tune workspace
+  (`optimizer-start`, live progress, `optimizer-best`; `assistant-explain`,
+  `assistant-text`, provider shown, suggestion → new run).
