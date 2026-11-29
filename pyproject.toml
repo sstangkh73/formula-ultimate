@@ -13,7 +13,7 @@ dependencies = ["numpy>=1.26"]
 # CadQuery-backed CAD kernel tests skip themselves when it is absent.
 cad = ["cadquery>=2.4"]
 # Workbench HTTP API and assistant; its HTTP tests skip themselves when absent.
-workbench = ["fastapi>=0.135", "uvicorn>=0.44", "httpx>=0.28", "anthropic>=1.8"]
+workbench = ["fastapi>=0.135", "uvicorn>=0.44", "httpx>=0.28", "anthropic>=1.8", "openai>=2.32"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import os
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,7 @@ from formula_ultimate.workbench.assistant import (
     RunNotFinishedError,
     explain_run,
 )
+from formula_ultimate.workbench.providers import list_providers
 from formula_ultimate.workbench.studies import (
     ParameterValidationError,
     get_study,
@@ -238,6 +240,10 @@ def create_app(
             raise HTTPException(status_code=503, detail=str(exc)) from None
         except AssistantProviderError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from None
+
+    @app.get("/api/assistant/providers")
+    def assistant_providers() -> list[dict]:
+        return list_providers(os.environ)
 
     # Mounted last so the API routes take precedence over the static UI.
     if static_dir is not None:

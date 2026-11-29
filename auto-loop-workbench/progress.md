@@ -807,3 +807,37 @@ Open and resolved problem reports for workbench work. Format:
 - Next: Work 329, plan row 317a (provider layer and
   `GET /api/assistant/providers`). Read
   `auto-loop-workbench/acceptance/test_workbench_ai_tools.py` first.
+
+### Work 329: assistant provider layer (plan row 317a), Completed
+
+- Done: new `src/formula_ultimate/workbench/providers.py` (fake, anthropic,
+  openai, gemini over `httpx` REST, openai_compatible via
+  `FU_ASSISTANT_BASE_URL`; neutral `ToolSpec`/`ToolCall`/`ProviderReply`;
+  native tool-call translation; key values scrubbed from errors),
+  `GET /api/assistant/providers`, `explain_run` works with every named
+  provider, `openai>=2.32` in the `workbench` extra. New
+  `tests/test_workbench_providers.py` (9 tests, mocks only).
+- Decision: this machine has `OPENAI_API_KEY` set, and the full auto order
+  made the existing explain HTTP test call OpenAI for real (502). Explain
+  keeps its documented default: `EXPLAIN_AUTO_ORDER = ("anthropic",)`;
+  other vendors only when named. The chat endpoint (row 317b) must use the
+  full auto order through `resolve_provider_name(requested, environ)`.
+- Who: Codex wrote the implementation and tests (`artifacts/codex329_task.md`,
+  log `.loop/codex/20261129-151421.log`; tests expanded from
+  `artifacts/codex329b_task.md`, log `.loop/codex/20261129-152022.log`).
+  Claude reviewed, restored client-creation error wrapping in
+  `explain_run`, added `EXPLAIN_AUTO_ORDER` and its regression test, and
+  deleted stray Work 330 work logs Codex had written. Codex's sandbox cannot
+  run Python with temp dirs (`WinError 5`); Claude ran the tests.
+- Gates: 1 PASS, 2 PASS (`Ran 1283 tests`, `OK (skipped=11)`), 3 FAIL as
+  expected with 8 failures (was 9): 6 chat/tools tests (row 317b), 2 hand-in
+  tests (row 319). Gates 4 and 5 not run (no UI change; verify stops at 3).
+- Problems: tell Codex explicitly not to write work logs.
+- Bugs: none opened.
+- Next: Work 330, plan row 317b: tool registry generated from the HTTP API
+  functions (`GET /api/assistant/tools` covering every `/api/` route except
+  health and assistant), `POST /api/assistant/chat` with a bounded tool loop
+  (`max_tool_calls` 0..12, 422 otherwise; unknown provider 422; unconfigured
+  503), scripted fake tool use (study id in message → start run, wait,
+  reply with run id and primary metric; else list studies). Split into
+  registry (330) and chat (331) if large.

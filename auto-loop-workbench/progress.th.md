@@ -700,3 +700,37 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - บั๊ก: เปิดและปิดรายงาน 328
 - ถัดไป: Work 329 แถว 317a (ชั้น provider และ `GET /api/assistant/providers`)
   อ่าน `auto-loop-workbench/acceptance/test_workbench_ai_tools.py` ก่อน
+
+### Work 329: ชั้นผู้ให้บริการผู้ช่วย AI (แผนแถว 317a), Completed
+
+- ทำแล้ว: ไฟล์ใหม่ `src/formula_ultimate/workbench/providers.py` (fake,
+  anthropic, openai, gemini ผ่าน REST ด้วย `httpx`, openai_compatible ผ่าน
+  `FU_ASSISTANT_BASE_URL`; ชนิดกลาง `ToolSpec`/`ToolCall`/`ProviderReply`;
+  แปลงการเรียกเครื่องมือแบบเนทีฟ; ลบค่าคีย์ออกจากข้อผิดพลาด),
+  `GET /api/assistant/providers`, `explain_run` ใช้ได้กับทุกผู้ให้บริการที่
+  ระบุชื่อ, `openai>=2.32` ใน extra `workbench` ไฟล์ใหม่
+  `tests/test_workbench_providers.py` (9 เทสต์ ใช้ mock เท่านั้น)
+- การตัดสินใจ: เครื่องนี้ตั้ง `OPENAI_API_KEY` ไว้ ลำดับอัตโนมัติเต็มทำให้เทสต์
+  HTTP ของ explain เดิมเรียก OpenAI จริง (502) explain จึงคงค่าเริ่มต้นตาม
+  สัญญา: `EXPLAIN_AUTO_ORDER = ("anthropic",)` ผู้ให้บริการอื่นเมื่อระบุชื่อ
+  เท่านั้น endpoint chat (แถว 317b) ต้องใช้ลำดับเต็มผ่าน
+  `resolve_provider_name(requested, environ)`
+- ใครทำ: Codex เขียนโค้ดและเทสต์ (`artifacts/codex329_task.md`, log
+  `.loop/codex/20261129-151421.log`; ขยายเทสต์จาก
+  `artifacts/codex329b_task.md`, log `.loop/codex/20261129-152022.log`)
+  Claude รีวิว คืนการห่อข้อผิดพลาดตอนสร้าง client ใน `explain_run` เพิ่ม
+  `EXPLAIN_AUTO_ORDER` และเทสต์ถดถอย และลบ work log Work 330 ที่ Codex
+  เขียนเกินมา sandbox ของ Codex รัน Python ที่ใช้ temp dir ไม่ได้
+  (`WinError 5`) Claude เป็นผู้รันเทสต์
+- Gate: 1 PASS, 2 PASS (`Ran 1283 tests`, `OK (skipped=11)`), 3 FAIL ตามคาด
+  8 เทสต์ (เดิม 9): chat/tools 6 เทสต์ (แถว 317b), hand-in 2 เทสต์
+  (แถว 319) ไม่ได้รัน Gate 4 และ 5 (ไม่เปลี่ยน UI; verify หยุดที่ 3)
+- ปัญหา: ต้องบอก Codex ชัดเจนว่าห้ามเขียน work log
+- บั๊ก: ไม่มีเปิดใหม่
+- ถัดไป: Work 330 แผนแถว 317b: ทะเบียนเครื่องมือสร้างจากฟังก์ชันของ HTTP API
+  (`GET /api/assistant/tools` ครอบคลุมทุก route `/api/` ยกเว้น health และ
+  assistant), `POST /api/assistant/chat` มี tool loop จำกัด (`max_tool_calls`
+  0..12 นอกนั้น 422; provider ไม่รู้จัก 422; ไม่ได้ตั้งค่า 503) และ fake ที่ใช้
+  เครื่องมือแบบมีสคริปต์ (ข้อความมี study id → เริ่ม run รอ ตอบ run id และ
+  primary metric; ไม่เช่นนั้นแสดงรายการ study) แยกเป็นทะเบียน (330) และ
+  chat (331) ถ้าใหญ่

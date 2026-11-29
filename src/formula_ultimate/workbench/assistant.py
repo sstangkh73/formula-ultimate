@@ -9,13 +9,23 @@ from typing import Any, Mapping
 
 from formula_ultimate.workbench.runs import ACTIVE_STATUSES
 from formula_ultimate.workbench.studies import get_study
+from formula_ultimate.workbench.providers import (
+    AssistantProviderError,
+    AssistantUnavailableError,
+    PROVIDER_ORDER,
+    build_provider,
+    resolve_provider_name,
+)
 
 
 DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-5-5"
 PROVIDER_ENV = "FU_ASSISTANT_PROVIDER"
 MODEL_ENV = "FU_ASSISTANT_MODEL"
 API_KEY_ENV = "ANTHROPIC_API_KEY"
-VALID_PROVIDERS = ("fake", "anthropic")
+VALID_PROVIDERS = PROVIDER_ORDER
+# Explain keeps its documented default: only anthropic is picked without an
+# explicit provider, so a stray OPENAI_API_KEY never sends runs to a vendor.
+EXPLAIN_AUTO_ORDER = ("anthropic",)
 EVIDENCE_NOTE = (
     "Suggestions are untested until you run them. They are not model results; "
     "start a run with the suggested values to see what the Level-0 model actually gives."
@@ -28,39 +38,12 @@ SYSTEM_PROMPT = (
 )
 
 
-class AssistantUnavailableError(RuntimeError):
-    """No configured assistant provider is available."""
-
-
-class AssistantProviderError(RuntimeError):
-    """A configured assistant provider failed or returned invalid data."""
-
-
 class RunNotFinishedError(RuntimeError):
     """An explanation was requested before a run reached a terminal state."""
 
 
 def select_provider(environ: Mapping[str, str]) -> str:
-    value = environ.get(PROVIDER_ENV, "").strip().lower()
-    if value == "fake":
-        return "fake"
-    if value == "anthropic":
-        if environ.get(API_KEY_ENV, "").strip():
-            return "anthropic"
-        raise AssistantUnavailableError(
-            "the anthropic assistant provider needs ANTHROPIC_API_KEY in the environment"
-        )
-    if value == "":
-        if environ.get(API_KEY_ENV, "").strip():
-            return "anthropic"
-        raise AssistantUnavailableError(
-            "no assistant provider available: set ANTHROPIC_API_KEY to use the Anthropic "
-            "provider, or FU_ASSISTANT_PROVIDER=fake for the offline rule-based provider"
-        )
-    raise AssistantUnavailableError(
-        f"unknown {PROVIDER_ENV} value {value!r}; use one of fake, anthropic "
-        "(anthropic needs ANTHROPIC_API_KEY)"
-    )
+    return resolve_provider_name(None, environ, EXPLAIN_AUTO_ORDER)
 
 
 def _json_safe_original(value: Any) -> Any:
@@ -169,7 +152,29 @@ def _reply_text(response: Any) -> str:
     return "".join(getattr(block, "text", "") for block in blocks if getattr(block, "type", None) == "text")
 
 
-def anthropic_explain(study, run, *, model, client) -> dict:
+def _parse_explain_reply(text: str, provider_name: str) -> dict:
+    text = text.strip()
+    if text.startswith("```") and text.endswith("```"):
+        lines = text.splitlines()
+        text = "\n".join(lines[1:-1]).strip()
+    start, end = text.find("{"), text.rfind("}")
+    if not text or start < 0 or end < start:
+        raise AssistantProviderError(f"{provider_name} reply was not the expected JSON object: no JSON object")
+    try:
+        result = json.loads(text[start:end + 1])
+    except (TypeError, ValueError) as exc:
+        raise AssistantProviderError(
+            f"{provider_name} reply was not the expected JSON object: invalid JSON ({type(exc).__name__})"
+        ) from exc
+    if not isinstance(result, dict):
+        raise AssistantProviderError(f"{provider_name} reply was not the expected JSON object: result was not an object")
+    if not isinstance(result.get("text"), str) or not result["text"].strip():
+        raise AssistantProviderError(f"{provider_name} reply was not the expected JSON object: text was empty or missing")
+    result.setdefault("suggestions", [])
+    return result
+
+
+def _explain_prompt(study, run) -> str:
     user_data = {
         "study": study.to_dict(),
         "run": {k: run.get(k) for k in (
@@ -177,9 +182,13 @@ def anthropic_explain(study, run, *, model, client) -> dict:
             "metrics", "claim_level", "error",
         )},
     }
-    user_prompt = "Explain this workbench run and propose bounded suggestions:\n" + json.dumps(
+    return "Explain this workbench run and propose bounded suggestions:\n" + json.dumps(
         user_data, indent=2, sort_keys=True
     )
+
+
+def anthropic_explain(study, run, *, model, client) -> dict:
+    user_prompt = _explain_prompt(study, run)
     try:
         response = client.messages.create(
             model=model,
@@ -189,25 +198,7 @@ def anthropic_explain(study, run, *, model, client) -> dict:
         )
     except Exception as exc:  # noqa: BLE001 - provider failures become HTTP 502
         raise AssistantProviderError(f"anthropic request failed: {type(exc).__name__}: {exc}") from exc
-    text = _reply_text(response).strip()
-    if text.startswith("```") and text.endswith("```"):
-        lines = text.splitlines()
-        text = "\n".join(lines[1:-1]).strip()
-    start, end = text.find("{"), text.rfind("}")
-    if not text or start < 0 or end < start:
-        raise AssistantProviderError("anthropic reply was not the expected JSON object: no JSON object")
-    try:
-        result = json.loads(text[start:end + 1])
-    except (TypeError, ValueError) as exc:
-        raise AssistantProviderError(
-            f"anthropic reply was not the expected JSON object: invalid JSON ({type(exc).__name__})"
-        ) from exc
-    if not isinstance(result, dict):
-        raise AssistantProviderError("anthropic reply was not the expected JSON object: result was not an object")
-    if not isinstance(result.get("text"), str) or not result["text"].strip():
-        raise AssistantProviderError("anthropic reply was not the expected JSON object: text was empty or missing")
-    result.setdefault("suggestions", [])
-    return result
+    return _parse_explain_reply(_reply_text(response), "anthropic")
 
 
 def _default_client():
@@ -221,17 +212,17 @@ def _default_client():
     return anthropic.Anthropic()
 
 
-def explain_run(run, *, environ=None, client_factory=None) -> dict:
+def explain_run(run, *, environ=None, client_factory=None, provider=None, model=None, client_factories=None, http_client=None) -> dict:
     environ = os.environ if environ is None else environ
     if run["status"] in ACTIVE_STATUSES:
         raise RunNotFinishedError(f"run {run['run_id']} is {run['status']}; wait until it finishes")
     study = get_study(run["study_id"])
-    provider = select_provider(environ)
-    if provider == "fake":
+    provider_name = resolve_provider_name(provider, environ, EXPLAIN_AUTO_ORDER)
+    if provider_name == "fake":
         model = None
         reply = fake_explain(study, run)
-    else:
-        model = environ.get(MODEL_ENV, "").strip() or DEFAULT_ANTHROPIC_MODEL
+    elif provider_name == "anthropic":
+        model = (model or "").strip() or environ.get(MODEL_ENV, "").strip() or DEFAULT_ANTHROPIC_MODEL
         try:
             client = client_factory() if client_factory else _default_client()
         except AssistantUnavailableError:
@@ -241,9 +232,14 @@ def explain_run(run, *, environ=None, client_factory=None) -> dict:
                 f"anthropic client could not be created: {type(exc).__name__}: {exc}"
             ) from exc
         reply = anthropic_explain(study, run, model=model, client=client)
+    else:
+        provider_obj = build_provider(provider_name, environ, model=model, client_factories=client_factories, http_client=http_client)
+        result = provider_obj.complete(SYSTEM_PROMPT, [{"role": "user", "content": _explain_prompt(study, run)}], [])
+        model = provider_obj.model
+        reply = _parse_explain_reply(result.text, provider_name)
     suggestions, rejected = check_suggestions(study, reply.get("suggestions", []))
     return {
-        "provider": provider,
+        "provider": provider_name,
         "model": model,
         "run_id": run["run_id"],
         "study_id": run["study_id"],
