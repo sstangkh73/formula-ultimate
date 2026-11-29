@@ -302,8 +302,75 @@ CORRIDOR_LAP = StudySpec(
 )
 
 
+AERO_LAP_RACE = StudySpec(
+    study_id="aero_lap_race",
+    title="Aero lap race: downforce, drag and fuel",
+    model="formula_ultimate.physics.aero_lap.simulate_aero_lap_race",
+    model_version="aero-lap-level0-v1",
+    claim_level=(
+        "Level-0 quasi-steady point-mass race on a synthetic four-corner "
+        "circuit; not a real-track lap-time prediction or physical validation"
+    ),
+    description=(
+        "A quasi-steady point-mass race with downforce 0.5 rho ClA v^2, drag, "
+        "rolling resistance and one tyre friction coefficient for cornering, "
+        "driving and braking. Fuel is burned from positive tractive work "
+        "divided by engine efficiency, and mass is updated at the start of "
+        "each lap; the race stops with outcome fuel_exhausted when the fuel "
+        "runs out. Fuel is entered in litres, the one non-SI input (1 L = "
+        "0.001 m^3)."
+    ),
+    known_limits=(
+        "Synthetic circuit only (about 7039 m, not a real track).",
+        "No combined slip, tyre wear, gears or weather.",
+        "Mass is updated once per lap.",
+        "Values are generic, not measured data.",
+    ),
+    primary_metric="race_time_s",
+    metrics=(
+        _m("race_time_s", "Race time", "s", "minimize"),
+        _m("laps_completed", "Laps completed", "1", "maximize"),
+        _m("first_lap_time_s", "First lap time", "s", "minimize"),
+        _m("best_lap_time_s", "Best lap time", "s", "minimize"),
+        _m("fuel_used_l", "Fuel used", "L", "minimize"),
+        _m("fuel_remaining_l", "Fuel remaining", "L", "maximize"),
+        _m("maximum_speed_mps", "Top speed", "m/s", "maximize"),
+        _m("minimum_corner_speed_mps", "Slowest corner speed", "m/s", "maximize"),
+        _m("maximum_abs_energy_residual_j", "Largest lap energy residual", "J", "minimize"),
+    ),
+    parameters=(
+        _p("dry_mass_kg", "Dry mass", "kg", 750, 300, 2000, "Vehicle",
+           "Vehicle mass without fuel, including the driver."),
+        _p("drag_area_m2", "Drag area (CdA)", "m^2", 1.1, 0.3, 3.0, "Aerodynamics",
+           "Drag coefficient times frontal area."),
+        _p("downforce_area_m2", "Downforce area (ClA)", "m^2", 3.0, 0.0, 10.0,
+           "Aerodynamics", "Lift coefficient times reference area; 0 means no downforce."),
+        _p("tyre_friction_coefficient", "Tyre friction coefficient", "1", 1.6, 0.5, 2.5,
+           "Tyres", "One friction coefficient for cornering, driving and braking."),
+        _p("maximum_power_w", "Maximum power", "W", 400000, 50000, 1500000,
+           "Powertrain", "Largest power at the wheels."),
+        _p("rolling_resistance_coefficient", "Rolling resistance coefficient", "1", 0.012,
+           0.0, 0.05, "Vehicle", "Rolling force divided by the normal load (weight plus downforce)."),
+        _p("engine_efficiency", "Engine efficiency", "1", 0.30, 0.10, 0.60,
+           "Powertrain", "Tractive work divided by fuel energy."),
+        _p("fuel_load_l", "Fuel load", "L", 60, 0, 200, "Fuel",
+           "Fuel at the start in litres (1 L = 0.001 m^3)."),
+        _p("fuel_energy_density_j_per_l", "Fuel energy density", "J/L", 3.2e7, 1.0e7,
+           5.0e7, "Fuel", "Fuel energy per litre."),
+        _p("fuel_density_kg_per_l", "Fuel density", "kg/L", 0.75, 0.5, 1.0, "Fuel",
+           "Fuel mass per litre."),
+        _p("race_laps", "Race laps", "1", 10, 1, 100, "Race",
+           "Number of laps; must be a whole number."),
+        _p("air_density_kg_per_m3", "Air density", "kg/m^3", 1.2, 0.9, 1.4,
+           "Environment", "Air density for drag and downforce."),
+        _p("distance_step_m", "Distance step", "m", 5.0, 0.5, 20.0, "Numerics",
+           "Spacing of the speed-profile points along the circuit."),
+    ),
+)
+
+
 STUDIES: dict[str, StudySpec] = {
-    spec.study_id: spec for spec in (FULL_RACE, DIGITAL_RACE, CORRIDOR_LAP)
+    spec.study_id: spec for spec in (FULL_RACE, DIGITAL_RACE, CORRIDOR_LAP, AERO_LAP_RACE)
 }
 
 
@@ -393,3 +460,32 @@ def full_race_inputs(parameters: Mapping[str, float], seed: int):
         random_seed=int(seed),
     )
     return {"circuit": circuit, "vehicle": vehicle, "control": control}
+
+
+def aero_lap_inputs(parameters: Mapping[str, float]):
+    """Map resolved ``aero_lap_race`` parameters to ``AeroLapInputs``.
+
+    ``race_laps`` is passed unchanged (never rounded); the model rejects a
+    non-integer value with ``AeroLapInputError``.
+    """
+    from formula_ultimate.physics.aero_lap import AeroLapInputs
+
+    p = parameters
+    race_laps = p["race_laps"]
+    if float(race_laps).is_integer():
+        race_laps = int(race_laps)
+    return AeroLapInputs(
+        dry_mass_kg=p["dry_mass_kg"],
+        drag_area_m2=p["drag_area_m2"],
+        downforce_area_m2=p["downforce_area_m2"],
+        tyre_friction_coefficient=p["tyre_friction_coefficient"],
+        maximum_power_w=p["maximum_power_w"],
+        rolling_resistance_coefficient=p["rolling_resistance_coefficient"],
+        engine_efficiency=p["engine_efficiency"],
+        fuel_load_l=p["fuel_load_l"],
+        fuel_energy_density_j_per_l=p["fuel_energy_density_j_per_l"],
+        fuel_density_kg_per_l=p["fuel_density_kg_per_l"],
+        race_laps=race_laps,
+        air_density_kg_per_m3=p["air_density_kg_per_m3"],
+        distance_step_m=p["distance_step_m"],
+    )

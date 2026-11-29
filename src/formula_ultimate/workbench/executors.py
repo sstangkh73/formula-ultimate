@@ -22,6 +22,7 @@ from formula_ultimate.workbench.studies import (
     FULL_RACE_CIRCUIT_ID,
     REPOSITORY_ROOT,
     StudySpec,
+    aero_lap_inputs,
     full_race_inputs,
 )
 
@@ -559,6 +560,78 @@ def run_corridor_lap_study(
     )
 
 
+def run_aero_lap_study(
+    study: StudySpec, parameters: Mapping[str, float], seed: int
+) -> StudyResult:
+    from formula_ultimate.physics.aero_lap import (
+        AeroLapInputError,
+        simulate_aero_lap_race,
+    )
+
+    try:
+        inputs = aero_lap_inputs(parameters)
+        result = simulate_aero_lap_race(inputs)
+    except AeroLapInputError as exc:
+        raise ModelInputError(f"{type(exc).__name__}: {exc}") from exc
+
+    time_s = list(result.telemetry["time_s"])
+    channels = {
+        "distance_m": {"unit": "m", "values": list(result.telemetry["distance_m"])},
+        "speed_mps": {"unit": "m/s", "values": list(result.telemetry["speed_mps"])},
+        "x_m": {"unit": "m", "values": list(result.telemetry["x_m"])},
+        "y_m": {"unit": "m", "values": list(result.telemetry["y_m"])},
+        "downforce_n": {"unit": "N", "values": list(result.telemetry["downforce_n"])},
+        "fuel_remaining_l": {
+            "unit": "L", "values": list(result.telemetry["fuel_remaining_l"])
+        },
+        "lap": {"unit": "1", "values": list(result.telemetry["lap"])},
+        "mass_kg": {"unit": "kg", "values": list(result.telemetry["mass_kg"])},
+    }
+    metrics = {
+        "race_time_s": _finite_or_none(result.race_time_s),
+        "laps_completed": _finite_or_none(float(result.laps_completed)),
+        "first_lap_time_s": _finite_or_none(result.first_lap_time_s),
+        "best_lap_time_s": _finite_or_none(result.best_lap_time_s),
+        "fuel_used_l": _finite_or_none(result.fuel_used_l),
+        "fuel_remaining_l": _finite_or_none(result.fuel_remaining_l),
+        "maximum_speed_mps": _finite_or_none(result.maximum_speed_mps),
+        "minimum_corner_speed_mps": _finite_or_none(result.minimum_corner_speed_mps),
+        "maximum_abs_energy_residual_j": _finite_or_none(
+            result.maximum_abs_energy_residual_j
+        ),
+    }
+    replay = {
+        "model": study.model,
+        "model_version": study.model_version,
+        "circuit_name": result.circuit_name,
+        "lap_length_m": result.lap_length_m,
+        "distance_step_m": inputs.distance_step_m,
+        "race_laps": inputs.race_laps,
+        "random_seed": int(seed),
+        "deterministic_model": True,
+        "lap_count_simulated": len(result.laps),
+    }
+    residuals = {
+        "maximum_abs_energy_residual_j": result.maximum_abs_energy_residual_j,
+        "lap_energy_residuals_j": [record.energy_residual_j for record in result.laps],
+    }
+    if result.outcome == "finished":
+        reason = "race distance completed"
+    else:
+        reason = f"fuel ran out on lap {result.laps[-1].lap}"
+    return StudyResult(
+        status="completed",
+        outcome=result.outcome,
+        reason=reason,
+        metrics=metrics,
+        replay=replay,
+        time_s=time_s,
+        channels=channels,
+        error=None,
+        residuals=residuals,
+    )
+
+
 def _not_mapped(study: StudySpec, parameters: Mapping[str, float], seed: int) -> StudyResult:
     raise StudyNotMappedError(
         f"study {study.study_id} has a parameter schema but no model mapping yet"
@@ -571,4 +644,5 @@ EXECUTORS: dict[str, Executor] = {
     "full_race": run_full_race_study,
     "digital_race": run_digital_race_study,
     "corridor_lap": run_corridor_lap_study,
+    "aero_lap_race": run_aero_lap_study,
 }

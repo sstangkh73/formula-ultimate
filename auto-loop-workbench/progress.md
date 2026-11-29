@@ -975,3 +975,30 @@ Open and resolved problem reports for workbench work. Format:
 - Bugs: none.
 - Next: Work 339, plan row 8b: study `aero_lap_race` in the registry and
   executor (telemetry downsampled to at most 5000 points).
+
+### Work 339: study `aero_lap_race` (plan row 8b), Completed
+
+- Done: `AERO_LAP_RACE` spec (13 parameters, 9 metrics as in GOAL) and
+  `aero_lap_inputs` in `workbench/studies.py`; `run_aero_lap_study` and
+  `EXECUTORS["aero_lap_race"]` in `workbench/executors.py` (8 telemetry
+  channels including `x_m`/`y_m`); new `tests/test_workbench_aero_lap_study.py`
+  (11 tests).
+- Who: Codex wrote the code and tests (`artifacts/codex339_task.md`, log
+  `.loop/codex/20261129-231806.log`). Claude chose the defaults from a model
+  probe (`artifacts/probe339.py`, about 3.6 L per lap), reviewed the diff and
+  ran all tests. No changes after review.
+- Gates: focused `Ran 57 tests` OK; `-RegressionOnly` exit 0 (Gate 1 PASS,
+  Gate 2 `Ran 1351 tests` `OK (skipped=11)`); Gate 3 run directly `Ran 45
+  tests`, 15 failures, all in `VehicleContract` (404 from `/api/vehicles`, no
+  `vehicle_id`: row 8c), down from 18. Full verify not run because it stops
+  at Gate 3 anyway.
+- Decisions: `fuel_load_l` in [0, 200] L; `race_laps` never rounded
+  (non-integer → `invalid`); seed recorded in replay only.
+- Problems: `PYTHONPATH=src python ...` needed approval; plain `python ...`
+  works.
+- Bugs: none.
+- Next: Work 340, plan row 8c: vehicle store under `<data_dir>/vehicles/`,
+  the GOAL endpoints, `vehicle_id`/`vehicle_name` on runs (422 on a study
+  mismatch, 404 for an unknown vehicle), the built-in `demo_vehicle` with a
+  `.glb` made by a project script, assistant tools for the new routes. Split
+  into store/API (340) and glb/tools (341) if large.

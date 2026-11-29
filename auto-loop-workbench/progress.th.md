@@ -857,3 +857,26 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - บั๊ก: ไม่มี
 - ถัดไป: Work 339 แผนแถว 8b: study `aero_lap_race` ใน registry และ executor
   (telemetry ลดจำนวนจุดให้ไม่เกิน 5000)
+
+### Work 339: study `aero_lap_race` (แผนแถว 8b), Completed
+
+- ทำแล้ว: สเปก `AERO_LAP_RACE` (13 พารามิเตอร์ 9 เมตริกตาม GOAL) และ
+  `aero_lap_inputs` ใน `workbench/studies.py`; `run_aero_lap_study` และ
+  `EXECUTORS["aero_lap_race"]` ใน `workbench/executors.py` (ช่อง telemetry 8 ช่อง
+  รวม `x_m`/`y_m`); ไฟล์ใหม่ `tests/test_workbench_aero_lap_study.py` (11 เทสต์)
+- ผู้ทำ: Codex เขียนโค้ดและเทสต์ (`artifacts/codex339_task.md`, log
+  `.loop/codex/20261129-231806.log`) Claude เลือกค่าเริ่มต้นจากการทดลองโมเดล
+  (`artifacts/probe339.py`, ประมาณ 3.6 L ต่อรอบ) ตรวจ diff และรันเทสต์ทั้งหมด
+  ไม่มีการแก้หลังรีวิว
+- Gate: เทสต์เฉพาะ `Ran 57 tests` OK; `-RegressionOnly` exit 0 (Gate 1 PASS, Gate 2
+  `Ran 1351 tests` `OK (skipped=11)`); Gate 3 รันตรง `Ran 45 tests`, ล้ม 15 ข้อ
+  ทั้งหมดใน `VehicleContract` (404 จาก `/api/vehicles`, ไม่มี `vehicle_id`: แถว 8c)
+  ลดจาก 18 ไม่ได้รัน verify เต็มเพราะจะหยุดที่ Gate 3 อยู่แล้ว
+- การตัดสินใจ: `fuel_load_l` อยู่ใน [0, 200] L; ไม่ปัด `race_laps` (ค่าไม่เป็น
+  จำนวนเต็ม → `invalid`); seed บันทึกใน replay เท่านั้น
+- ปัญหา: `PYTHONPATH=src python ...` ต้องขออนุมัติ ใช้ `python ...` เฉย ๆ ได้
+- บั๊ก: ไม่มี
+- ถัดไป: Work 340 แผนแถว 8c: ที่เก็บรถใต้ `<data_dir>/vehicles/`, endpoint ตาม GOAL,
+  `vehicle_id`/`vehicle_name` ในรัน (422 เมื่อ study ไม่ตรง, 404 เมื่อไม่รู้จักรถ),
+  รถ `demo_vehicle` ในตัวพร้อม `.glb` ที่สร้างด้วยสคริปต์ของโปรเจกต์ และเครื่องมือ
+  ผู้ช่วยสำหรับเส้นทางใหม่ ถ้างานใหญ่ให้แบ่งเป็น store/API (340) และ glb/tools (341)
