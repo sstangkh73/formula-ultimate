@@ -65,6 +65,13 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
   const [seed, setSeed] = useState('0');
   const [appliedSeed, setAppliedSeed] = useState('0');
   const [touched, setTouched] = useState<Set<string>>(new Set());
+  const studyKey = study?.study_id;
+  const [formStudyKey, setFormStudyKey] = useState<string | undefined>(undefined);
+  if (studyKey !== formStudyKey) {
+    setFormStudyKey(studyKey);
+    const next = study ? defaultDraft(study) : {};
+    setDraft(next); setApplied(next); setTouched(new Set()); setSeed('0'); setAppliedSeed('0');
+  }
   const [sweepDimensions, setSweepDimensions] = useState<1 | 2>(1);
   const [sweep, setSweep] = useState<SweepResult | null>(null);
   const [sweepError, setSweepError] = useState<string | null>(null);
@@ -178,22 +185,6 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
       current = false;
     };
   }, [log, resultRun?.run_id, resultRun?.status]);
-  useEffect(() => {
-    if (!study) {
-      setDraft({});
-      setApplied({});
-      setTouched(new Set());
-      setSeed('0');
-      setAppliedSeed('0');
-      return;
-    }
-    const next = defaultDraft(study);
-    setDraft(next);
-    setApplied(next);
-    setTouched(new Set());
-    setSeed('0');
-    setAppliedSeed('0');
-  }, [study]);
   const validation = useMemo(() => {
     const values: Record<string, number> = {};
     const errors: Record<string, string> = {};

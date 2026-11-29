@@ -28,7 +28,7 @@ problem report ที่เปิดอยู่และแก้แล้ว�
 - [Open] docs/problem_reports/2026-11-29_308_bridge-test-resolves-wsl-bash.md: `tests/test_workbench_loop_failover.py::CodexBridgeTest` รัน `shutil.which("bash")` ซึ่งใน environment ของ runner คือตัวเรียก WSL (`WindowsApps\bash.EXE`) ที่เปิด path แบบ Windows ไม่ได้ Gate 2 จึงล้มทุกครั้งที่ runner รัน verify (เกิดใน dbb2904/Work 307, ต้องให้เจ้าของแก้, เปิดใน Work 308)
 - [Open] docs/problem_reports/2026-11-29_312_bilingual-test-scans-ui-node-modules.md: `tests/test_repository_contract.py::test_every_english_markdown_has_a_thai_companion` สแกน `ui/node_modules` ที่ถูก gitignore และล้ม 177 subtest จาก README ของ vendor ทำให้ verify เต็มผ่านไม่ได้เมื่อติดตั้ง dependency ของ UI (ขัดกันระหว่าง 6b2d4cd และ a468cfd/Work 300; ต้องให้เจ้าของแก้; เปิดใน Work 312)
 
-- [Open] docs/problem_reports/2026-11-29_320_parameterform-test-flaky-first-run.md: `ui/src/params/ParameterForm.test.tsx` ล้มเหลว (หา `param-error-mass` ไม่เจอ) ในการรัน `npm --prefix ui run test` ครั้งแรกหลังย้าย `ui/node_modules` กลับ และผ่านเมื่อรันซ้ำ พบใน Work 315 และ Work 319 (การทดสอบจาก 2bcbdf6/Work 314; วางแผนแก้เป็น Work 320; เปิดใน Work 319)
+- [Resolved] docs/problem_reports/2026-11-29_320_parameterform-test-flaky-first-run.md: `ui/src/params/ParameterForm.test.tsx` ล้มเหลว (หา `param-error-mass` ไม่เจอ) ในการรัน `npm --prefix ui run test` ครั้งแรกหลังย้าย `ui/node_modules` กลับ และผ่านเมื่อรันซ้ำ พบใน Work 315 และ Work 319 (effect รีเซ็ตฟอร์มจาก 2bcbdf6/Work 314; เปิดใน Work 319 แก้ใน Work 320)
 
 ## ต้องให้มนุษย์ตัดสินใจ
 
@@ -532,3 +532,25 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   ของ Shell ล้าง `touched` ช้าหรือไม่) พร้อมการทดสอบ regression ใหม่ จากนั้น Work 321
   แผนแถว "317": workspace AI Tune (`optimizer-start`, ความคืบหน้าสด, `optimizer-best`;
   `assistant-explain`, `assistant-text`, แสดง provider, ข้อเสนอ → run ใหม่)
+
+### Work 320: race ของการรีเซ็ตฟอร์มพารามิเตอร์ (บั๊ก 320), Completed
+
+- ทำแล้ว: ยืนยันสาเหตุใน `ui/src/shell/Shell.tsx`: สถานะฟอร์มถูกรีเซ็ตใน
+  `useEffect([study])` แบบ passive commit แรกที่มี study จึงแสดง draft ว่าง และ
+  effect ที่มาช้าเขียนทับการแก้ครั้งแรกของผู้ใช้และล้าง `touched` ตอนนี้รีเซ็ต
+  ระหว่าง render โดยมีเงื่อนไขกันด้วย `formStudyKey` ผูกกับ `study_id` (การโหลดซ้ำ
+  ด้วย id เดิมคงค่าที่แก้) เพิ่ม `ui/src/params/ParameterFormReset.test.tsx`
+  (3 เทสต์ ล้ม 2 เทสต์กับ Shell เดิม)
+- ผู้ทำ: Codex เขียนการแก้และเทสต์ (`artifacts/codex320_task.md`, log
+  `.loop/codex/20261129-085731.log`) Claude หาสาเหตุ เขียน spec รีวิว พิสูจน์ว่า
+  เทสต์ล้มกับโค้ดเดิม ตรวจสอบ และเขียนเอกสาร รอบนี้ Codex ไม่แตะ `docs/`
+- Gate: 1 PASS, 2 PASS โดยย้าย `ui/node_modules` ออก (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (build OK, Vitest
+  `95 passed` 5 จาก 5 รอบ รอบแรกหลังล้าง cache รอบสุดท้ายทันทีหลังย้ายกลับ)
+  5 ไม่ได้รัน
+- ปัญหา: เครื่องมือ Bash ปฏิเสธลูป `for` ที่ใช้ `$i` ให้รันซ้ำเป็นคำสั่งแยก
+- บั๊ก: ปิด `2026-11-29_320_parameterform-test-flaky-first-run.md`
+- ถัดไป: Work 321 แผนแถว "317": workspace AI Tune (`optimizer-start`,
+  ความคืบหน้าสด, `optimizer-best`; `assistant-explain`, `assistant-text`,
+  แสดง provider, ข้อเสนอ → run ใหม่) อ่าน e2e spec เพื่อดู test id ก่อน ถ้างานใหญ่
+  ให้แยกเป็น optimizer (321) และ assistant (322)

@@ -2,7 +2,7 @@
 
 Thai companion: `2026-11-29_320_parameterform-test-flaky-first-run.th.md`
 
-Status: Open
+Status: Resolved (Work 320)
 
 ## Problem
 
@@ -49,13 +49,31 @@ the synchronous change/blur, so `touched` is cleared and the error stays
 hidden. To check: reproduce with a cleared cache
 (`ui/node_modules/.vite` / Vitest cache) and log the render order.
 
+Confirmed in Work 320: `Shell.tsx` reset `draft`, `applied`, `touched`,
+`seed` and `appliedSeed` in a passive `useEffect` keyed on the `study`
+object. The first commit in which the study existed rendered `param-mass`
+with an empty draft; the defaults came only when the passive effect ran.
+`waitFor` could see the input in that window. The following
+`fireEvent.change` made React flush the pending effect, whose
+`setDraft(defaults)` and `setTouched(new Set())` were queued after the typed
+`1e30`, so the value became `800` and no error was shown. A layout-effect
+probe showed the first committed `param-mass` value was `''`. The effect
+also reset the form whenever a new `studies` array with the same id arrived.
+
 ## Fix
 
-Planned as Work 320. The test file is protected, so the fix must be in the
-UI code (for example, do not reset `touched` for a study that did not
-actually change, or make the reset effect key on `study_id`), with a new
-regression test that forces the late reset.
+Work 320: `Shell.tsx` resets the form state during render when
+`study?.study_id` differs from a stored `formStudyKey` (React's adjust-state-
+on-prop-change pattern), and the passive effect is removed. No commit shows a
+study with an empty draft, and a refreshed `studies` array with the same id
+keeps the user's edits and errors.
 
 ## Regression test
 
-To be added in Work 320 as a new test file.
+`ui/src/params/ParameterFormReset.test.tsx` (3 tests). On the old
+`Shell.tsx` two fail: "first commit with a study already shows its defaults"
+(`expected false to be true`) and "a refreshed studies array with the same
+id keeps edits and errors" (`expected '800' to be '1e30'`). On the fix all 3
+pass; the full suite passed 5 of 5 runs (`95 passed (95)`), the first with
+the Vite/Vitest caches cleared and the last right after `ui/node_modules`
+moved back.

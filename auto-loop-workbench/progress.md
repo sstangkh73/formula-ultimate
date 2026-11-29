@@ -36,7 +36,7 @@ Open and resolved problem reports for workbench work. Format:
 
 - [Open] docs/problem_reports/2026-11-29_312_bilingual-test-scans-ui-node-modules.md: `tests/test_repository_contract.py::test_every_english_markdown_has_a_thai_companion` scans the gitignored `ui/node_modules` and fails 177 subtests on vendored READMEs, so the full verify cannot pass once UI dependencies are installed (conflict between 6b2d4cd and a468cfd/Work 300; needs the owner; opened in Work 312)
 
-- [Open] docs/problem_reports/2026-11-29_320_parameterform-test-flaky-first-run.md: `ui/src/params/ParameterForm.test.tsx` fails (`param-error-mass` not found) on the first `npm --prefix ui run test` after `ui/node_modules` moves back, passes on rerun; seen in Work 315 and Work 319 (test from 2bcbdf6/Work 314; fix planned as Work 320; opened in Work 319)
+- [Resolved] docs/problem_reports/2026-11-29_320_parameterform-test-flaky-first-run.md: `ui/src/params/ParameterForm.test.tsx` fails (`param-error-mass` not found) on the first `npm --prefix ui run test` after `ui/node_modules` moves back, passes on rerun; seen in Work 315 and Work 319 (form reset effect from 2bcbdf6/Work 314; opened in Work 319, fixed in Work 320)
 
 ## Needs a human decision
 
@@ -609,3 +609,28 @@ Open and resolved problem reports for workbench work. Format:
   new regression test. Then Work 321, plan row "317": AI Tune workspace
   (`optimizer-start`, live progress, `optimizer-best`; `assistant-explain`,
   `assistant-text`, provider shown, suggestion → new run).
+
+### Work 320: parameter form reset race (bug 320), Completed
+
+- Done: root cause confirmed in `ui/src/shell/Shell.tsx`: the form state
+  was reset in a passive `useEffect([study])`, so the first commit with a
+  study showed an empty draft and the late effect overwrote the user's first
+  change and cleared `touched`. Now a render-phase reset guarded by
+  `formStudyKey`, keyed on `study_id` (a refetch with the same id keeps
+  edits). New `ui/src/params/ParameterFormReset.test.tsx` (3 tests, 2 fail
+  on the old Shell).
+- Who: Codex wrote the fix and test (`artifacts/codex320_task.md`, log
+  `.loop/codex/20261129-085731.log`). Claude found the cause, specified,
+  reviewed, proved the test fails on the old code, validated and wrote docs.
+  Codex left `docs/` alone this time.
+- Gates: 1 PASS, 2 PASS with `ui/node_modules` parked (`Ran 1272 tests`,
+  `OK (skipped=11)`), 3 PASS (`Ran 14 tests`), 4 PASS (build OK, Vitest
+  `95 passed` in 5 of 5 runs, first with caches cleared, last right after
+  the move-back). 5 not run.
+- Problems: the Bash tool rejects `for` loops with `$i`; run repeats as
+  separate commands.
+- Bugs: resolved `2026-11-29_320_parameterform-test-flaky-first-run.md`.
+- Next: Work 321, plan row "317": AI Tune workspace (`optimizer-start`, live
+  progress, `optimizer-best`; `assistant-explain`, `assistant-text`,
+  provider shown, suggestion → new run). Read the e2e spec for the test ids
+  first; split into optimizer (321) and assistant (322) if large.
