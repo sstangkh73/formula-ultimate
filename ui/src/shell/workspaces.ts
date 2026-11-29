@@ -5,7 +5,7 @@ export type WorkspaceId = 'setup' | 'circuit' | 'simulate' | 'results' | 'ai-tun
 export interface RibbonCommand {
   label: string;
   icon: LucideIcon;
-  action?: 'run' | 'stop' | 'sweep-1d' | 'sweep-2d';
+  action?: 'run' | 'stop' | 'sweep-1d' | 'sweep-2d' | 'optimizer-start' | 'assistant-explain';
 }
 
 export interface RibbonGroup {
@@ -83,8 +83,8 @@ export const workspaceDefinitions: Record<WorkspaceId, { label: string; groups: 
   'ai-tune': {
     label: 'AI TUNE',
     groups: [
-      { caption: 'Optimizer', commands: [{ label: 'Start optimizer', icon: WandSparkles }] },
-      { caption: 'Assistant', commands: [{ label: 'Explain run', icon: Sparkles }] },
+      { caption: 'Optimizer', commands: [{ label: 'Start optimizer', icon: WandSparkles, action: 'optimizer-start' }] },
+      { caption: 'Assistant', commands: [{ label: 'Explain run', icon: Sparkles, action: 'assistant-explain' }] },
     ],
   },
 };

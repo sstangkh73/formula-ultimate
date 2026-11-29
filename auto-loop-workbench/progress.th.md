@@ -637,3 +637,24 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   แสดง provider คำแนะนำ → run ใหม่) อ่านเทสต์ 5 ใน
   `ui/e2e-acceptance/workbench.spec.ts` เพื่อดู test id ก่อน แยกเป็น optimizer
   (325) และ assistant (326) ถ้างานใหญ่
+
+### Work 325: เวิร์กสเปซ AI Tune (แผนแถว 317), Completed
+
+- ทำแล้ว: แผงออปติไมเซอร์ (`optimizer-start`, `optimizer-progress` แบบสด,
+  `optimizer-best` "Best so far"/"Best", baseline และผลต่าง, apply best) และแผงผู้ช่วย
+  (`assistant-explain`, provider และ model, `assistant-text`, evidence note, คำแนะนำ → run ใหม่)
+  ใน property panel ของ AI Tune; ต่อคำสั่ง ribbon แล้ว มี `ui/src/tune/` ใหม่พร้อมไฟล์เทสต์ 3 ไฟล์ (10 เทสต์)
+- ผู้ทำ: Codex เขียน implementation และเทสต์ชุดแรก (`artifacts/codex325_task.md`,
+  log `.loop/codex/20261129-121824.log`) Claude รีวิวด้วย `git diff` ลบ state ที่ไม่ใช้
+  ผูกคำตอบกับรันที่อธิบาย เพิ่ม generation guard ของ explain และ `TuneFailures.test.tsx`
+  Codex ตั้งแผนเป็น `Stopped` เพราะ sandbox ของมันบล็อก Vitest worker (`spawn EPERM`);
+  Claude รันชุดเทสต์เต็มนอก sandbox
+- Gates: `verify.ps1` เต็ม exit 0, `ALL GATES PASSED` (Gate 2 `Ran 1274 tests` OK,
+  Gate 3 `Ran 14 tests` OK, Gate 4 `107 passed`, Gate 5 `5 passed`) หลังย้าย
+  `ui/test-results` ที่ค้างไป `artifacts/ui-test-results-325a` (verify ครั้งแรกล้มที่ Gate 2 เพราะไฟล์นี้)
+- ปัญหา: `src/run/useRunManager.test.tsx > starts from the r shortcut` ล้มเหลว 1 ใน 5 ครั้ง
+  ของการรัน Vitest เต็ม (`createRun` ถูกเรียก 0 ครั้ง) สงสัยว่า `onRun` ค้างเก่าใน
+  `ui/src/shell/useShortcuts.ts` (handler ผูกใน passive effect) ยังไม่ได้เขียนรายงาน
+- ถัดไป: Work 326 บั๊กก่อน: รายงานปัญหาและแก้ shortcut `r` ที่ flaky (เก็บ handler ใน ref
+  ที่อัปเดตระหว่าง render หรือใน layout effect แล้วลงทะเบียนครั้งเดียว) พร้อม regression test
+  ที่กด `r` ทันทีหลัง study โหลด จากนั้นแผนแถว 317a (ชั้น provider)

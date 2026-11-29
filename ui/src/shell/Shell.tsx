@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { HelpCircle } from 'lucide-react';
-import { isTerminal, type Circuit, type Corridor, type RunRecord, type Setup, type Study, type SweepRequest, type SweepResult } from '../api/types';
+import { isTerminal, type AssistantResponse, type Circuit, type Corridor, type OptimizationRequest, type OptimizationResult, type RunRecord, type Setup, type Study, type SweepRequest, type SweepResult } from '../api/types';
 import type { Telemetry } from '../api/types';
 import { defaultDraft, parseParameterValue, parseSeed } from '../params/validation';
 import type { RunClient } from '../run/useRunManager';
@@ -25,6 +25,8 @@ import { SetupsPanel } from '../setups/SetupsPanel';
 import { ComparePanel } from '../results/ComparePanel';
 import { SweepPanel } from '../sweep/SweepPanel';
 import { SweepResult as SweepResultPanel } from '../sweep/SweepResult';
+import { OptimizerPanel } from '../tune/OptimizerPanel';
+import { AssistantPanel } from '../tune/AssistantPanel';
 import type { WorkspaceId } from './workspaces';
 import './shell.css';
 
@@ -45,11 +47,12 @@ interface ShellProps {
   setupClient?: { createSetup?: (body: { name: string; study_id: string; parameters: Record<string, number> }) => Promise<Setup>; listSetups?: () => Promise<Setup[]> };
   compareClient?: { compareRuns?: (ids: string[]) => Promise<import('../api/types').CompareResult>; getTelemetry?: (id: string) => Promise<Telemetry> };
   sweepClient?: { createSweep?: (body: SweepRequest) => Promise<SweepResult>; getSweep?: (id: string) => Promise<SweepResult> };
+  tuneClient?: { createOptimization?: (body: OptimizationRequest) => Promise<OptimizationResult>; getOptimization?: (id: string) => Promise<OptimizationResult>; explainRun?: (runId: string) => Promise<AssistantResponse> };
   pollIntervalMs?: number;
   createRenderer3D?: RendererFactory;
 }
 
-export function Shell({ studies, selectedStudyId, onStudyChange, error, runClient = {}, catalogueClient, setupClient, compareClient, sweepClient, pollIntervalMs, createRenderer3D }: ShellProps) {
+export function Shell({ studies, selectedStudyId, onStudyChange, error, runClient = {}, catalogueClient, setupClient, compareClient, sweepClient, tuneClient, pollIntervalMs, createRenderer3D }: ShellProps) {
   const [workspace, setWorkspace] = useState<WorkspaceId>('simulate');
   const [logs, setLogs] = useState<string[]>([]);
   const [browserWidth, setBrowserWidth] = useState(220);
@@ -79,6 +82,16 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
   const [sweepVisible, setSweepVisible] = useState(false);
   const sweepGeneration = useRef(0);
   const sweepTimeout = useRef<number | null>(null);
+  const [optimizer, setOptimizer] = useState<OptimizationResult | null>(null);
+  const [optimizerError, setOptimizerError] = useState<string | null>(null);
+  const [optimizerLoading, setOptimizerLoading] = useState(false);
+  const optimizerGeneration = useRef(0);
+  const optimizerTimeout = useRef<number | null>(null);
+  const [assistant, setAssistant] = useState<AssistantResponse | null>(null);
+  const [assistantError, setAssistantError] = useState<string | null>(null);
+  const [assistantLoading, setAssistantLoading] = useState(false);
+  const [assistantRunId, setAssistantRunId] = useState<string | null>(null);
+  const assistantGeneration = useRef(0);
   const log = useCallback(
     (message: string) => setLogs((lines) => [...lines, `${new Date().toLocaleTimeString()} ${message}`]),
     [],
@@ -212,6 +225,24 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
     setSweepLoading(false);
     setSweepVisible(false);
   }, [clearSweepTimeout, selectedStudyId]);
+  const clearOptimizerTimeout = useCallback(() => {
+    if (optimizerTimeout.current !== null) {
+      window.clearTimeout(optimizerTimeout.current);
+      optimizerTimeout.current = null;
+    }
+  }, []);
+  useEffect(() => {
+    optimizerGeneration.current += 1;
+    clearOptimizerTimeout();
+    setOptimizer(null);
+    setOptimizerError(null);
+    setOptimizerLoading(false);
+    assistantGeneration.current += 1;
+    setAssistant(null);
+    setAssistantRunId(null);
+    setAssistantError(null);
+    setAssistantLoading(false);
+  }, [clearOptimizerTimeout, selectedStudyId]);
   const onApply = useCallback(() => {
     markAllTouched();
     if (Object.keys(validation.errors).length > 0) return;
@@ -302,6 +333,65 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
       log(`Sweep error: ${message}`);
     });
   }, [clearSweepTimeout, log, logSweepCompleted, markAllTouched, pollIntervalMs, study, sweepClient, validation]);
+  const formatRequestError = (reason: unknown) => {
+    if (reason && typeof reason === 'object' && 'detail' in reason) return String((reason as { detail: unknown }).detail);
+    return reason instanceof Error ? reason.message : String(reason);
+  };
+  const onStartOptimizer = useCallback((variables: { name: string; minimum: number; maximum: number }[], budget: number) => {
+    markAllTouched();
+    if (!study || Object.keys(validation.errors).length > 0) return;
+    const createOptimization = tuneClient?.createOptimization;
+    const getOptimization = tuneClient?.getOptimization;
+    clearOptimizerTimeout();
+    optimizerGeneration.current += 1;
+    const generation = optimizerGeneration.current;
+    setOptimizerLoading(true); setOptimizer(null); setOptimizerError(null);
+    if (!createOptimization || !getOptimization) { const message = 'optimizer API not available'; setOptimizerError(message); setOptimizerLoading(false); log(`Optimizer error: ${message}`); return; }
+    const body: OptimizationRequest = { study_id: study.study_id, base_parameters: validation.values, variables, budget, seed: validation.seed ?? 0 };
+    void createOptimization(body).then((created) => {
+      if (generation !== optimizerGeneration.current) return;
+      setOptimizer(created); log(`Optimizer started: ${created.optimization_id ?? 'unknown'} (budget ${created.budget ?? budget})`);
+      const finish = (updated: OptimizationResult) => {
+        setOptimizerLoading(false);
+        if (updated.status === 'completed') log(`Optimizer completed: ${updated.metric} best ${updated.best?.metric_value ?? 'no completed evaluation'} ${updated.metric_unit ?? ''}`);
+        else log(`Optimizer failed: ${updated.error ?? updated.status}`);
+      };
+      if (isTerminal(created.status)) { finish(created); return; }
+      const poll = () => {
+        if (generation !== optimizerGeneration.current) return;
+        void getOptimization(created.optimization_id ?? '').then((updated) => {
+          if (generation !== optimizerGeneration.current) return;
+          setOptimizer(updated);
+          if (isTerminal(updated.status)) { finish(updated); return; }
+          optimizerTimeout.current = window.setTimeout(() => { optimizerTimeout.current = null; poll(); }, pollIntervalMs ?? 500);
+        }).catch((reason: unknown) => { if (generation !== optimizerGeneration.current) return; const message = formatRequestError(reason); setOptimizerError(message); setOptimizerLoading(false); log(`Optimizer error: ${message}`); });
+      };
+      optimizerTimeout.current = window.setTimeout(() => { optimizerTimeout.current = null; poll(); }, pollIntervalMs ?? 500);
+    }).catch((reason: unknown) => { if (generation !== optimizerGeneration.current) return; const message = formatRequestError(reason); setOptimizerError(message); setOptimizerLoading(false); log(`Optimizer error: ${message}`); });
+  }, [clearOptimizerTimeout, log, markAllTouched, pollIntervalMs, study, tuneClient, validation]);
+  useEffect(() => () => { optimizerGeneration.current += 1; clearOptimizerTimeout(); }, [clearOptimizerTimeout]);
+  const onExplain = useCallback(() => {
+    const record = resultRun?.record;
+    if (!record || !tuneClient?.explainRun) { log('Explain run is not available'); return; }
+    assistantGeneration.current += 1;
+    const generation = assistantGeneration.current;
+    setAssistantLoading(true); setAssistantError(null);
+    void tuneClient.explainRun(record.run_id).then((reply) => {
+      if (generation !== assistantGeneration.current) return;
+      setAssistant(reply); setAssistantRunId(record.run_id); log(`Assistant (${reply.provider}) explained run ${record.run_id}`);
+    }).catch((reason: unknown) => {
+      if (generation !== assistantGeneration.current) return;
+      const message = formatRequestError(reason); setAssistantError(message); log(`Assistant error: ${message}`);
+    }).finally(() => { if (generation === assistantGeneration.current) setAssistantLoading(false); });
+  }, [log, resultRun?.record, tuneClient]);
+  const applyAssistantSuggestion = useCallback((parameter: string, value: number) => {
+    if (!study) return;
+    const nextDraft = { ...draft, [parameter]: String(value) };
+    setDraft(nextDraft); setApplied(nextDraft); setTouched(new Set());
+    log(`Assistant suggestion run: ${parameter}=${value}`);
+    const nextValues = { ...validation.values, [parameter]: value };
+    void start(study.study_id, nextValues, validation.seed ?? 0);
+  }, [draft, log, start, study, validation.seed, validation.values]);
   useEffect(() => () => {
     sweepGeneration.current += 1;
     clearSweepTimeout();
@@ -337,7 +427,7 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
 
   useShortcuts({ onRun, onStop, onFit });
 
-  const command = (label: string, action?: 'run' | 'stop' | 'sweep-1d' | 'sweep-2d') => {
+  const command = (label: string, action?: 'run' | 'stop' | 'sweep-1d' | 'sweep-2d' | 'optimizer-start' | 'assistant-explain') => {
     if (action === 'run') {
       onRun();
     } else if (action === 'stop') {
@@ -346,6 +436,12 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
       const nextDimensions = action === 'sweep-1d' ? 1 : 2;
       setSweepDimensions(nextDimensions);
       log(`Sweep dimensions: ${nextDimensions}D`);
+    } else if (action === 'optimizer-start') {
+      const button = document.querySelector<HTMLButtonElement>('[data-testid="optimizer-start"]');
+      if (button?.disabled || !button) log('Start optimizer is not available');
+      else button.click();
+    } else if (action === 'assistant-explain') {
+      if (resultRun?.record && !assistantLoading) onExplain(); else log('Explain run is not available');
     } else {
       log(`${label} is not available yet`);
     }
@@ -449,7 +545,7 @@ export function Shell({ studies, selectedStudyId, onStudyChange, error, runClien
           onRun={onRun}
           onStop={onStop}
           runError={runError}
-          extra={workspace === 'simulate' ? <SweepPanel study={study} baseValues={validation.values} baseValid={Object.keys(validation.errors).length === 0} dimensions={sweepDimensions} onDimensionsChange={setSweepDimensions} busy={sweepLoading} onStart={onStartSweep} /> : undefined}
+          extra={workspace === 'simulate' ? <SweepPanel study={study} baseValues={validation.values} baseValid={Object.keys(validation.errors).length === 0} dimensions={sweepDimensions} onDimensionsChange={setSweepDimensions} busy={sweepLoading} onStart={onStartSweep} /> : workspace === 'ai-tune' ? <><OptimizerPanel study={study} baseValues={validation.values} baseValid={Object.keys(validation.errors).length === 0} result={optimizer} error={optimizerError} busy={optimizerLoading} onStart={onStartOptimizer} onApplyBest={(parameters) => { const next = Object.fromEntries(Object.entries(draft).map(([name, value]) => [name, parameters[name] === undefined ? value : String(parameters[name])])); setDraft(next); setApplied(next); setTouched(new Set()); log('Optimizer best applied'); }} /><AssistantPanel study={study} resultRun={resultRun?.record} response={assistant} explainedRunId={assistantRunId} error={assistantError} busy={assistantLoading} onExplain={onExplain} onApply={applyAssistantSuggestion} /></> : undefined}
         />
       </div>
       <StatusBar studyId={selectedStudyId} claim={study?.claim_level ?? 'Level-0'} statusText={statusText} activeRunId={activeRunId} runs={runs} />

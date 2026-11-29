@@ -52,9 +52,9 @@ export interface SweepResult {
   [key: string]: unknown;
 }
 export interface OptimizationRequest { study_id: string; base_parameters: Record<string, number>; variables: { name: string; minimum: number; maximum: number }[]; budget: number; seed: number }
-export interface OptimizationResult { optimization_id?: string; status: string; metric: string; direction: Direction; baseline: { parameters: Record<string, number>; metric_value: number | null }; best: { parameters: Record<string, number>; metric_value: number | null; run_id: string }; evaluations: { parameters: Record<string, number>; metric_value: number | null; run_id: string }[]; [key: string]: unknown }
+export interface OptimizationResult { optimization_id?: string; status: string; metric: string; metric_unit?: string; direction: Direction; claim_level?: string; budget?: number; error?: string | null; baseline: { index?: number; run_id?: string; parameters: Record<string, number>; metric_value: number | null } | null; best: { index?: number; parameters: Record<string, number>; metric_value: number | null; run_id: string } | null; evaluations: { index?: number; phase?: string; parameters: Record<string, number>; metric_value: number | null; run_id: string; status?: string; error?: string }[]; [key: string]: unknown }
 export interface AssistantSuggestion { parameter: string; value: number; rationale: string }
-export interface AssistantResponse { provider: string; text: string; suggestions: AssistantSuggestion[]; evidence_note?: string }
+export interface AssistantResponse { provider: string; model?: string | null; text: string; suggestions: AssistantSuggestion[]; evidence_note?: string }
 
 export const TERMINAL_STATUSES: RunStatus[] = ['completed', 'failed', 'invalid'];
 export function isTerminal(status: string): status is RunStatus { return TERMINAL_STATUSES.includes(status as RunStatus); }

@@ -795,6 +795,23 @@ button {
 .fu-sweep-best dd { margin: 0; }
 .fu-sweep-cell-missing { opacity: .45; }
 .fu-sweep-missing { fill: var(--fu-error) !important; font-size: 18px !important; }
+.fu-optimizer-panel, .fu-assistant-panel { min-width: 0; border-top: 1px solid var(--fu-border); padding-top: 10px; font-size: 11px; }
+.fu-optimizer-panel h2, .fu-assistant-panel h2, .fu-optimizer-panel h3 { margin: 0 0 8px; font-size: 12px; }
+.fu-optimizer-variable { border-top: 1px solid var(--fu-border); margin-top: 8px; padding-top: 8px; }
+.fu-optimizer-variable-header { display: flex; justify-content: space-between; align-items: center; }
+.fu-optimizer-variable-header button, .fu-optimizer-panel > button, .fu-assistant-panel button { padding: 5px 8px; border: 1px solid var(--fu-border); background: var(--fu-panel-alt); color: var(--fu-text); cursor: pointer; }
+.fu-optimizer-panel select, .fu-optimizer-panel input { box-sizing: border-box; width: 100%; min-width: 0; padding: 6px; border: 1px solid var(--fu-border); background: var(--fu-panel-alt); color: var(--fu-text); }
+.fu-optimizer-panel label { margin-top: 7px; }
+.fu-optimizer-panel > button { margin-top: 8px; }
+.fu-optimizer-panel button:disabled, .fu-assistant-panel button:disabled { opacity: .5; cursor: default; }
+.fu-optimizer-best, .fu-assistant-reply { margin-top: 10px; padding: 8px; border: 1px solid var(--fu-border); background: var(--fu-panel-alt); overflow-wrap: anywhere; }
+.fu-optimizer-best dl { margin: 6px 0; }
+.fu-optimizer-best dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
+.fu-optimizer-best dd { margin: 0; }
+.fu-assistant-panel { margin-top: 12px; }
+.fu-assistant-reply p { white-space: pre-wrap; }
+.fu-assistant-reply article { border-top: 1px solid var(--fu-border); margin-top: 8px; padding-top: 8px; }
+.fu-assistant-reply article button { display: block; margin-top: 6px; }
 .fu-sweep-best circle { stroke: var(--fu-warning); stroke-width: 3; }
 .fu-sweep-legend { color: var(--fu-text-muted); font-family: var(--fu-mono); font-size: 11px; }
 .sweep-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 11px; }

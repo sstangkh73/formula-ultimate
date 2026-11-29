@@ -729,3 +729,30 @@ Open and resolved problem reports for workbench work. Format:
   provider shown, suggestion → new run). Read
   `ui/e2e-acceptance/workbench.spec.ts` test 5 for the test ids first; split
   into optimizer (325) and assistant (326) if large.
+
+### Work 325: AI Tune workspace (plan row 317), Completed
+
+- Done: optimizer panel (`optimizer-start`, live `optimizer-progress`,
+  `optimizer-best` "Best so far"/"Best", baseline and delta, apply best) and
+  assistant panel (`assistant-explain`, provider and model, `assistant-text`,
+  evidence note, suggestion → new run) in the AI Tune property panel; ribbon
+  commands wired. New `ui/src/tune/` with 3 test files (10 tests).
+- Who: Codex wrote the implementation and the first tests
+  (`artifacts/codex325_task.md`, log `.loop/codex/20261129-121824.log`).
+  Claude reviewed with `git diff`, removed dead state, tied the reply to the
+  explained run, added an explain generation guard and
+  `TuneFailures.test.tsx`. Codex had set the plan `Stopped` because its
+  sandbox blocks Vitest workers (`spawn EPERM`); Claude ran the full suite
+  outside it.
+- Gates: full `verify.ps1` exit 0, `ALL GATES PASSED` (Gate 2 `Ran 1274
+  tests` OK, Gate 3 `Ran 14 tests` OK, Gate 4 `107 passed`, Gate 5
+  `5 passed`), after moving stale `ui/test-results` to
+  `artifacts/ui-test-results-325a` (first verify failed Gate 2 on it).
+- Problems: `src/run/useRunManager.test.tsx > starts from the r shortcut`
+  failed in 1 of 5 full Vitest runs (`createRun` called 0 times). Suspected
+  stale `onRun` in `ui/src/shell/useShortcuts.ts` (handler bound in a passive
+  effect). Not yet a report.
+- Next: Work 326, bugs first: problem report and fix for the flaky `r`
+  shortcut (keep the handler in a ref updated during render or in a layout
+  effect, register once), with a regression test that presses `r` right
+  after the study loads. Then plan row 317a (provider layer).
