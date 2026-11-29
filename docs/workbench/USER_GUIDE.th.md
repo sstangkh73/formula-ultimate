@@ -112,6 +112,7 @@ panel
 | `full_race` | การจบการแข่งทั้งรายการแบบลดรูปบนระยะทางแข่งที่เผยแพร่ | `race_time_s` (s) |
 | `digital_race` | การแข่งหลายรอบเชิงกลยุทธ์แบบสังเคราะห์ พร้อมการสุ่มความน่าเชื่อถือแบบมี seed | `race_time_s` (s) |
 | `corridor_lap` | รอบแบบ closed-loop บน corridor สังเคราะห์ | `lap_time_s` (s) |
+| `aero_lap_race` | การแข่งหลายรอบ Level-0 ที่มีแรงกดและน้ำมัน บนสนามสังเคราะห์ (หัวข้อ 8) | `race_time_s` (s) |
 
 พารามิเตอร์ทุกตัวแสดงหน่วย SI ข้างช่องกรอก ค่าที่อยู่นอกช่วงที่อนุญาตจะแสดงข้อความ
 สีแดงใต้ช่องและปิดปุ่ม Run จนกว่าจะแก้ OK ใช้ค่าที่แก้ไข Cancel กลับไปใช้ค่าที่ใช้
@@ -124,6 +125,9 @@ panel
 บันทึกค่าพารามิเตอร์ปัจจุบันเป็น setup ที่มีชื่อ และโหลด setup ที่บันทึกไว้กลับเข้า
 ฟอร์ม setup ที่บันทึกถูกเก็บบนเซิร์ฟเวอร์และแสดงพร้อม diff เทียบกับค่าปัจจุบัน
 กลุ่มใน ribbon คือ Study, Vehicle และ Setups
+
+ปุ่มควบคุมรถ (ตัวเลือกรถ มุมมอง 3D, Import vehicle, Upload 3D model, Export)
+อยู่ที่นี่ด้วย ดูหัวข้อ 8
 
 ### Circuit
 
@@ -240,3 +244,66 @@ pwsh -NoProfile -File scripts/run_workbench.ps1
 | พอร์ตถูกใช้อยู่ | `-Port 8800` |
 | ผู้ช่วยตอบ 503 | เพิ่ม key ที่ Providers & API keys ตั้งตัวแปร key จากหัวข้อ 6 หรือ `FU_ASSISTANT_PROVIDER=fake` |
 | run เป็น `invalid` หรือ `failed` | อ่าน error ใน status bar และ Console แบบจำลองปฏิเสธ input หรือชนขีดจำกัดเชิงตัวเลข |
+
+## 8. Bring your own car (ใช้รถของคุณเอง)
+
+workbench เป็นแพลตฟอร์ม: โหลดรถ เปลี่ยนค่าหนึ่งอย่าง แล้วดูว่าเกิดอะไรขึ้น
+แอปมีรถในตัวชื่อ **Demo Level-0 car** มาให้
+
+### ไฟล์รถ
+
+รถคือไฟล์ JSON และโมเดล 3D ที่ไม่บังคับ:
+
+```json
+{
+  "format": "formula-ultimate-vehicle",
+  "format_version": 1,
+  "name": "My car",
+  "description": "optional, at most 2000 characters",
+  "study_id": "aero_lap_race",
+  "parameters": { "dry_mass_kg": 750, "downforce_area_m2": 3.0, "fuel_load_l": 50 }
+}
+```
+
+- `study_id` ต้องเป็น `aero_lap_race`
+- `parameters` ใช้ชื่อพารามิเตอร์ของ study และหน่วย SI (น้ำมันเป็นลิตร `L`)
+  พารามิเตอร์ที่ไม่ใส่จะใช้ค่าเริ่มต้นของ study ชื่อที่ไม่รู้จักหรือค่านอกช่วงที่
+  อนุญาตจะถูกปฏิเสธพร้อมข้อความ
+- field ระดับบนสุดอื่นจะถูกปฏิเสธ
+
+พารามิเตอร์คือ `dry_mass_kg` (kg), `drag_area_m2` (m^2),
+`downforce_area_m2` (m^2), `tyre_friction_coefficient` (1),
+`maximum_power_w` (W), `rolling_resistance_coefficient` (1),
+`engine_efficiency` (1), `fuel_load_l` (L), `fuel_energy_density_j_per_l`
+(J/L), `fuel_density_kg_per_l` (kg/L), `race_laps` (1),
+`air_density_kg_per_m3` (kg/m^3) และ `distance_step_m` (m)
+
+### โมเดล 3D
+
+อัปโหลดไฟล์ binary glTF (`.glb`, glTF เวอร์ชัน 2, ไม่เกิน 25 MiB) ด้วยปุ่ม
+**Upload 3D model** โมเดลใช้แสดงผลเท่านั้น ไม่เปลี่ยนผลลัพธ์ใด รถเดโมในตัว
+แก้ไขหรือลบไม่ได้ ให้ export แล้ว import สำเนาเพื่อแก้ไข
+
+### ลองใช้กับรถเดโม
+
+1. เปิด workspace **Setup** แล้วเลือก **Demo Level-0 car** ในตัวเลือกรถ
+   มุมมอง 3D แสดงรถ และ study เปลี่ยนเป็น `aero_lap_race` พร้อมค่าของรถ
+2. รันหนึ่งครั้งใน **Simulate** นี่คือ baseline
+3. ตั้ง `downforce_area_m2` เป็น `0` แล้วรัน โค้งช้าลง ทางตรงเร็วขึ้นเล็กน้อย
+   race time บอกว่าผลไหนชนะ
+4. คืนค่า `downforce_area_m2` ตั้ง `fuel_load_l` เป็น `180` แล้วรัน รถหนักขึ้น
+   รอบแรกๆ จึงช้าลง
+5. ตั้ง `fuel_load_l` เป็น `5` แล้วรัน น้ำมันหมด: ผลคือ `fuel_exhausted`
+   `race_time_s` ว่าง และ `laps_completed` บอกว่าไปได้กี่รอบ
+6. เปรียบเทียบรันใน **Results**
+
+**Export** บันทึกไฟล์รถพร้อมค่าปัจจุบัน เพื่อแชร์หรือโหลดภายหลังด้วย
+**Import vehicle**
+
+### แบบจำลองนี้คืออะไร (และไม่ใช่อะไร)
+
+`aero_lap_race` เป็นแบบจำลอง Level-0: ความเร็วในโค้งมาจากแรงเสียดทานยางคูณ
+น้ำหนักบวกแรงกด ทางตรงมาจากกำลังเครื่องยนต์สู้กับแรงต้านอากาศและแรงต้านการ
+หมุนของล้อ การคำนวณย้อนกลับจัดการการเบรก และน้ำมันแปลงเป็นพลังงานและมวล รถจึง
+เบาลงทุกรอบ รายงาน energy residual ของทุกรอบ รถเดโมและสนามเป็นข้อมูลสังเคราะห์
+ไม่ใช่รถ ทีม หรือสนามจริง ผลลัพธ์ใช้เปรียบเทียบแนวคิด ไม่ใช่อ้างสมรรถนะของรถจริง

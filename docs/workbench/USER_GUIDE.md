@@ -116,6 +116,7 @@ Pick a study in the **Study** selector of the property panel.
 | `full_race` | reduced-order full-race completion on a published race distance | `race_time_s` (s) |
 | `digital_race` | synthetic multi-lap strategy race with seeded reliability draws | `race_time_s` (s) |
 | `corridor_lap` | closed-loop lap on a synthetic corridor | `lap_time_s` (s) |
+| `aero_lap_race` | Level-0 downforce and fuel lap race on a synthetic circuit (section 8) | `race_time_s` (s) |
 
 Every parameter shows its SI unit next to the field. A value outside the
 allowed range shows a red message under the field and disables Run until it is
@@ -129,6 +130,9 @@ Save the current parameter values as a named setup, and load a saved setup
 back into the form. Saved setups are stored on the server and listed with a
 diff against the current values. The ribbon groups are Study, Vehicle and
 Setups.
+
+The vehicle controls (picker, 3D view, Import vehicle, Upload 3D model,
+Export) are here too; see section 8.
 
 ### Circuit
 
@@ -253,3 +257,71 @@ picker, and their label shows which variable to set.
 | Port already in use | `-Port 8800` |
 | Assistant 503 | add a key under Providers & API keys, set a key variable from section 6, or `FU_ASSISTANT_PROVIDER=fake` |
 | A run is `invalid` or `failed` | read the error in the status bar and Console; the model rejected the inputs or hit a numerical limit |
+
+## 8. Bring your own car
+
+The workbench is a platform: load a car, change one thing, and see what it
+does. A built-in **Demo Level-0 car** comes with the app.
+
+### The vehicle file
+
+A vehicle is a JSON file, plus an optional 3D model:
+
+```json
+{
+  "format": "formula-ultimate-vehicle",
+  "format_version": 1,
+  "name": "My car",
+  "description": "optional, at most 2000 characters",
+  "study_id": "aero_lap_race",
+  "parameters": { "dry_mass_kg": 750, "downforce_area_m2": 3.0, "fuel_load_l": 50 }
+}
+```
+
+- `study_id` must be `aero_lap_race`.
+- `parameters` uses the study's parameter names and SI units (fuel in litres,
+  `L`). A parameter you leave out takes the study default; an unknown name or
+  a value outside the allowed range is rejected with a message.
+- Other top-level fields are rejected.
+
+The parameters are `dry_mass_kg` (kg), `drag_area_m2` (m^2),
+`downforce_area_m2` (m^2), `tyre_friction_coefficient` (1),
+`maximum_power_w` (W), `rolling_resistance_coefficient` (1),
+`engine_efficiency` (1), `fuel_load_l` (L), `fuel_energy_density_j_per_l`
+(J/L), `fuel_density_kg_per_l` (kg/L), `race_laps` (1),
+`air_density_kg_per_m3` (kg/m^3) and `distance_step_m` (m).
+
+### The 3D model
+
+Upload a binary glTF file (`.glb`, glTF version 2, at most 25 MiB) with
+**Upload 3D model**. The model is for display only: it never changes a
+result. The built-in demo car cannot be changed or deleted; export it and
+import the copy to edit it.
+
+### Walk-through with the demo car
+
+1. Open the **Setup** workspace and choose **Demo Level-0 car** in the
+   vehicle picker. The 3D view shows the car and the study switches to
+   `aero_lap_race` with the car's values.
+2. Run it once in **Simulate**. This is the baseline.
+3. Set `downforce_area_m2` to `0` and run. Corners get slower and straights a
+   little faster; the race time shows which effect wins.
+4. Put `downforce_area_m2` back, set `fuel_load_l` to `180` and run. The car
+   is heavier, so the first laps are slower.
+5. Set `fuel_load_l` to `5` and run. The tank runs dry: the outcome is
+   `fuel_exhausted`, `race_time_s` is empty and `laps_completed` shows how
+   far it got.
+6. Compare the runs in **Results**.
+
+**Export** saves the vehicle file with its current values, so you can share
+it or load it later with **Import vehicle**.
+
+### What the model is (and is not)
+
+`aero_lap_race` is a Level-0 model: corner speed comes from tyre friction
+times weight plus downforce, the straights from engine power against drag
+and rolling resistance, a backward pass handles braking, and fuel turns into
+energy and mass, so the car gets lighter every lap. The energy residual of
+every lap is reported. The demo car and its circuit are synthetic, not a
+real car, team or track. Results are for comparing ideas, not for claiming a
+real car's performance.
