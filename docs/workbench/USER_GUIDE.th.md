@@ -1,0 +1,178 @@
+# Formula Ultimate Workbench: คู่มือผู้ใช้
+
+ต้นฉบับภาษาอังกฤษ: `USER_GUIDE.md`
+
+Workbench คือแอปบนเบราว์เซอร์สำหรับทดลองยานยนต์ด้วยแบบจำลอง Python ที่มีอยู่
+แล้วของโครงการ อ่าน telemetry ปรับ setup และถามผู้ช่วย AI ทุกอย่างทำได้ด้วยการ
+คลิก ไม่ต้องใช้ command line หลังคำสั่งเริ่มระบบ
+
+**ผลลัพธ์ทุกชิ้นเป็น Level-0** Level-0 หมายถึงผลจากแบบจำลองลดรูป (reduced-order)
+หรือแบบสังเคราะห์ (synthetic) ใช้เปรียบเทียบ setup กันเองภายใต้แบบจำลอง seed และ
+สมมติฐานเดียวกันได้ แต่ **ไม่ใช่** การทำนายเวลาต่อรอบ ไม่ใช่ผลของสนามจริง และไม่ใช่
+การยืนยันทางกายภาพ (physical validation) ป้าย `Level-0` บนทุกผลลัพธ์บอกเรื่องนี้ และ
+ข้อความ claim ของแต่ละ study บอกว่าแบบจำลองคืออะไร
+
+## 1. เริ่ม workbench
+
+สิ่งที่ต้องมี: Python 3.11 ขึ้นไป, Node.js พร้อม `npm` และ Python extra ของ
+workbench (`python -m pip install -e ".[workbench]"`)
+
+ที่ root ของ repository ใน PowerShell 7:
+
+```
+pwsh -NoProfile -File scripts/run_workbench.ps1
+```
+
+`scripts/run_workbench.ps1` ติดตั้งแพ็กเกจของ UI เมื่อไม่มี `ui/node_modules`
+(`npm --prefix ui ci`), build UI (`npm --prefix ui run build`) แล้วเริ่ม
+`python -m formula_ultimate.workbench` บน `127.0.0.1` เปิด
+`http://127.0.0.1:8765/` ใน Edge หรือเบราว์เซอร์รุ่นใหม่อื่น หยุดด้วย Ctrl+C
+
+| ตัวเลือก | ค่าเริ่มต้น | ความหมาย |
+|---|---|---|
+| `-Port` | `8765` | พอร์ต TCP ของเซิร์ฟเวอร์ |
+| `-DataDir` | `artifacts/workbench` | ที่เก็บ runs, setups, sweeps และ optimizations |
+| `-SkipInstall` | ปิด | ไม่รัน `npm ci` |
+| `-SkipBuild` | ปิด | ใช้ `ui/dist/` ที่ build ไว้แล้ว |
+
+เซิร์ฟเวอร์ bind กับ `127.0.0.1` เท่านั้น คอมพิวเตอร์เครื่องอื่นจึงเข้าไม่ได้ runs และ
+setups ถูกเก็บถาวรใน data directory เมื่อเริ่มใหม่จะเห็นงานเดิม
+
+รหัสออก (exit code) ของสคริปต์: 2 พอร์ตไม่ถูกต้อง, 3 ไม่พบ `npm` หรือ `python`,
+4 ใช้ `-SkipBuild` แต่ยังไม่มี UI ที่ build แล้ว, 5 ไม่มี FastAPI หรือ uvicorn;
+นอกจากนั้นคือ exit code ของคำสั่ง npm หรือเซิร์ฟเวอร์ที่ล้มเหลว
+
+## 2. หน้าจอ
+
+ผังหน้าจอตามรูปแบบโปรแกรม CAD แบบ parametric ที่คุ้นเคย:
+
+- **ด้านบน:** เมนูแอป แถบ quick-access และตัวสลับ workspace (Setup, Circuit,
+  Simulate, Results, AI Tune) ribbon ด้านล่างแสดงกลุ่มคำสั่งของ workspace ที่
+  เลือกอยู่
+- **ซ้าย:** browser tree แสดงกลุ่มพารามิเตอร์ยานยนต์ สนาม studies และ runs
+- **กลาง:** viewport พร้อม view cube และแถบนำทาง
+- **ขวา:** property panel มีตัวเลือก study และฟอร์มพารามิเตอร์
+- **ล่าง:** แท็บ Telemetry, Residuals, Console และ Replay ตามด้วย timeline และ
+  status bar (สถานะ run, seed, รุ่นแบบจำลอง, hash ของผลลัพธ์)
+
+ลากตัวแบ่ง (splitter) เพื่อปรับขนาด browser tree, property panel และ bottom
+panel
+
+| ปุ่ม | การทำงาน (เฉพาะเมื่อ focus ไม่อยู่ในช่องกรอกข้อความ) |
+|---|---|
+| `R` | เริ่ม run ด้วยพารามิเตอร์ปัจจุบัน |
+| `Esc` | หยุด run ปัจจุบัน |
+| `F` | ปรับมุมมองให้พอดี |
+
+## 3. Studies
+
+เลือก study ในตัวเลือก **Study** ของ property panel
+
+| Study | แบบจำลอง | ตัวชี้วัดหลัก |
+|---|---|---|
+| `full_race` | การจบการแข่งทั้งรายการแบบลดรูปบนระยะทางแข่งที่เผยแพร่ | `race_time_s` (s) |
+| `digital_race` | การแข่งหลายรอบเชิงกลยุทธ์แบบสังเคราะห์ พร้อมการสุ่มความน่าเชื่อถือแบบมี seed | `race_time_s` (s) |
+| `corridor_lap` | รอบแบบ closed-loop บน corridor สังเคราะห์ | `lap_time_s` (s) |
+
+พารามิเตอร์ทุกตัวแสดงหน่วย SI ข้างช่องกรอก ค่าที่อยู่นอกช่วงที่อนุญาตจะแสดงข้อความ
+สีแดงใต้ช่องและปิดปุ่ม Run จนกว่าจะแก้ OK ใช้ค่าที่แก้ไข Cancel กลับไปใช้ค่าที่ใช้
+ล่าสุด
+
+## 4. Workspaces
+
+### Setup
+
+บันทึกค่าพารามิเตอร์ปัจจุบันเป็น setup ที่มีชื่อ และโหลด setup ที่บันทึกไว้กลับเข้า
+ฟอร์ม setup ที่บันทึกถูกเก็บบนเซิร์ฟเวอร์และแสดงพร้อม diff เทียบกับค่าปัจจุบัน
+กลุ่มใน ribbon คือ Study, Vehicle และ Setups
+
+### Circuit
+
+แสดงแคตตาล็อกสนาม (10 สนาม พร้อมความยาวรอบและจำนวนรอบแข่ง) และ corridor
+สังเคราะห์ สำหรับ run ของ `corridor_lap` แผนที่สนามจะวาด corridor และเส้นทางของ
+รถที่ระบายสีตามความเร็ว สลับระหว่างแผนที่ 2D กับมุมมอง 3D ได้ และ timeline จะเลื่อน
+รถไปตามเส้นทาง
+
+แคตตาล็อกสนามจริงไม่มีข้อมูลเส้นกึ่งกลาง (centreline) รอบแบบ closed-loop จึงรันได้
+เฉพาะบน corridor สังเคราะห์
+
+### Simulate
+
+Run (`Run ▶` หรือ `R`) และ Stop (`Stop ■` หรือ `Esc`) study ที่เลือก status bar
+แสดง `queued`, `running` แล้วเป็น `completed`, `failed` หรือ `invalid` ความล้มเหลว
+ทางฟิสิกส์หรือเชิงตัวเลขจะแสดงพร้อมข้อความ error ไม่ถูกซ่อน ทุก run ปรากฏใน
+ประวัติ run
+
+แผง sweep (1D หรือ 2D sweep) ปรับพารามิเตอร์หนึ่งหรือสองตัวบน grid (ไม่เกิน 400
+จุด) และแสดงตัวชี้วัดหลักของแต่ละจุดเป็น heatmap
+
+### Results
+
+เลือก run ตั้งแต่สอง run ขึ้นไปเพื่อเปรียบเทียบ แผงจะแสดงตัวชี้วัดทุกตัวพร้อมหน่วย
+และการเปลี่ยนแปลงเทียบกับ run แรก และซ้อนช่อง telemetry
+
+### AI Tune
+
+- **Optimizer:** เลือกตัวแปรและขอบเขตภายในขอบเขตของ study ตั้ง budget และ seed
+  แล้วเริ่ม แสดงความคืบหน้าแบบสด baseline และ setup ที่ดีที่สุด คำขอเดิมให้ setup
+  ที่ดีที่สุดเดิม กดใช้ setup ที่ดีที่สุดกับฟอร์มเพื่อรันเอง
+- **Explain run:** ผู้ช่วยอธิบาย run ที่เลือกและเสนอการเปลี่ยนพารามิเตอร์
+  ข้อเสนอยังไม่ได้ทดสอบจนกว่าคุณจะรัน การใช้ข้อเสนอแค่กรอกค่าลงฟอร์ม
+- **AI chat:** เลือก provider และ model (ไม่บังคับ) แล้วถามด้วยภาษาธรรมดา ผู้ช่วย
+  เรียกเครื่องมือทุกตัวของ workbench ได้ (แสดงรายการ studies, เริ่ม run, อ่าน
+  telemetry, เปรียบเทียบ, บันทึก setup, sweep, optimize) การเรียกเครื่องมือแต่ละครั้ง
+  แสดงเป็นการ์ดพร้อม arguments และผลลัพธ์ และทุก run ที่ AI เริ่มจะปรากฏในประวัติ
+  run พร้อมป้าย Level-0 เดียวกัน Stop ยกเลิกคำขอ คำขอที่อาจเริ่มมากกว่า 20 run
+  จะถามก่อน ป้ายบนทุกคำตอบบอกว่า provider ใดเป็นผู้ตอบ
+
+## 5. Bottom panel
+
+- **Telemetry:** กราฟช่องข้อมูลของ run (เช่น `speed_mps`, `remaining_energy_j`)
+  พร้อม cursor ร่วมกันหนึ่งตัว
+- **Residuals:** ค่าคงเหลือของการอนุรักษ์ (conservation residuals) ค่าที่เกิน
+  tolerance จะถูกเน้น
+- **Console:** ข้อความจากแอปและเซิร์ฟเวอร์
+- **Replay:** metadata สำหรับ replay (seed, รุ่นแบบจำลอง) และ `result_sha256`
+  พารามิเตอร์และ seed เดิมให้ hash เดิมเสมอ
+
+## 6. การตั้งค่าผู้ช่วย
+
+ผู้ช่วยอ่านการตั้งค่าจากตัวแปรสภาพแวดล้อมเท่านั้น ตั้งค่าก่อนรันสคริปต์เริ่มระบบ
+key ไม่ถูกเขียนลงไฟล์ log บันทึก run หรือ HTTP response
+
+| ตัวแปร | ความหมาย |
+|---|---|
+| `FU_ASSISTANT_PROVIDER` | `fake`, `anthropic`, `openai`, `gemini` หรือ `openai_compatible` |
+| `ANTHROPIC_API_KEY` | key สำหรับ `anthropic` (model เริ่มต้น `claude-sonnet-5-5`) |
+| `OPENAI_API_KEY` | key สำหรับ `openai` |
+| `GEMINI_API_KEY` หรือ `GOOGLE_API_KEY` | key สำหรับ `gemini` |
+| `FU_ASSISTANT_BASE_URL` | base URL ของ endpoint รูปแบบ OpenAI สำหรับ `openai_compatible` |
+| `FU_ASSISTANT_API_KEY` | key (ไม่บังคับ) สำหรับ `openai_compatible` |
+| `FU_ASSISTANT_MODEL` | ชื่อ model ที่ใช้แทนค่าเริ่มต้นของ provider |
+
+`openai_compatible` ใช้ได้กับ endpoint รูปแบบ OpenAI ใดก็ได้ เช่น OpenRouter,
+Groq, Mistral, DeepSeek, xAI, Together หรือเซิร์ฟเวอร์ในเครื่องอย่าง Ollama,
+LM Studio หรือ vLLM (เซิร์ฟเวอร์ในเครื่องอาจไม่ต้องใช้ key)
+
+เมื่อไม่ได้ตั้ง `FU_ASSISTANT_PROVIDER` workbench จะใช้ vendor แรกที่มี key ตาม
+ลำดับ `anthropic`, `openai`, `gemini`, `openai_compatible` provider `fake` ทำงาน
+ออฟไลน์และใช้กฎตายตัว มีไว้สำหรับการทดสอบและการสาธิตแบบออฟไลน์ และใช้ได้เสมอ
+ตัวอย่าง:
+
+```
+$env:FU_ASSISTANT_PROVIDER = 'fake'
+pwsh -NoProfile -File scripts/run_workbench.ps1
+```
+
+เมื่อไม่มี provider ใดตั้งค่าไว้ ผู้ช่วยตอบ HTTP 503 และบอกชื่อตัวแปร key ที่ต้อง
+ตั้ง provider ที่ยังไม่ได้ตั้งค่าจะถูกปิดในตัวเลือก และป้ายของมันบอกตัวแปรที่ต้องตั้ง
+
+## 7. การแก้ปัญหา
+
+| อาการ | วิธีแก้ |
+|---|---|
+| สคริปต์ออกด้วยรหัส 5 | `python -m pip install -e ".[workbench]"` |
+| สคริปต์ออกด้วยรหัส 3 | ติดตั้ง Node.js หรือ Python และเพิ่มใน PATH |
+| พอร์ตถูกใช้อยู่ | `-Port 8800` |
+| ผู้ช่วยตอบ 503 | ตั้งตัวแปร key จากหัวข้อ 6 หรือ `FU_ASSISTANT_PROVIDER=fake` |
+| run เป็น `invalid` หรือ `failed` | อ่าน error ใน status bar และ Console แบบจำลองปฏิเสธ input หรือชนขีดจำกัดเชิงตัวเลข |

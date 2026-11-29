@@ -790,3 +790,29 @@ problem report ที่เปิดอยู่และแก้แล้ว�
   `verify.ps1` หยุดที่ Gate 3 จนกว่าจะมีแถว 319 จึงให้รัน Gate 5 โดยตรงตามข้างบน
   ถ้าทำไม่ได้ ให้ทำแถว 319 (สคริปต์เริ่มและคู่มือผู้ใช้) ก่อนเพื่อให้ verify ถึง Gate 5
   และบันทึกเหตุผล
+
+### Work 332: สคริปต์เริ่มระบบและคู่มือผู้ใช้ (แผนแถว 319 ครึ่งแรก), Completed
+
+- ทำแล้ว: `scripts/run_workbench.ps1` (npm ci เมื่อจำเป็น, `npm --prefix ui run build`,
+  ตรวจ FastAPI, `python -m formula_ultimate.workbench --host 127.0.0.1 ...
+  --static-dir ui/dist`; exit code 2/3/4/5) เทสต์ใหม่
+  `tests/test_workbench_start_script.py` (9 เทสต์) และคู่มือสองภาษา
+  `docs/workbench/USER_GUIDE.md` / `USER_GUIDE.th.md`
+- ลำดับ: ทำแถว 319 ก่อนแถว 318 เพราะ `verify.ps1` หยุดที่ Gate 3 จากไฟล์ hand-in
+  ที่ยังไม่มี และสคริปต์ Gate 5 แยกต้องขออนุมัติ เมื่อมีไฟล์แล้ว `verify.ps1` เต็มไปถึง
+  Gate 5 และ spec e2e ทั้งหกผ่านบน Edge แถว 318 จึงไม่ต้องแก้โค้ด (หลักฐานในผลของ
+  Work 332)
+- ผู้ทำ: Codex เขียนสคริปต์และเทสต์ (`artifacts/codex332_task.md`, log
+  `.loop/codex/20261129-173404.log`) Claude รีวิวและแก้ `Write-Error` + `exit N`
+  ภายใต้ `ErrorActionPreference Stop` (throw แล้วออกด้วย 1) ด้วย helper
+  `Stop-Workbench` และเทสต์ Claude เขียนคู่มือ
+- Gate: `verify.ps1` เต็ม exit 0, `ALL GATES PASSED`: 1 PASS, 2 `Ran 1307 tests`
+  `OK (skipped=11)`, 3 `Ran 23 tests` `OK`, 4 build OK และ `116 passed`,
+  5 `6 passed` และ `-RegressionOnly` exit 0 หลังเขียนเอกสาร
+- ปัญหา: `pwsh -File <สคริปต์ของเราเอง>` และคำสั่ง Bash ที่มี `echo "$?"` หรือ
+  `| grep -v` ต้องขออนุมัติ; `pwsh -NoProfile -File auto-loop-workbench/verify.ps1 > file 2>&1`
+  ใช้ได้ แล้วอ่านไฟล์ด้วยเครื่องมือ Grep
+- บั๊ก: ไม่มีเปิดใหม่ (ปัญหา exit code พบก่อน commit)
+- ถัดไป: ส่วนที่เหลือของแผนแถว 319: demo setups (เช่น บันทึกผ่าน API ลง demo data
+  dir ที่มีเอกสาร หรือสคริปต์มี seed ใต้ `scripts/`) และภาพหน้าจอใต้ `artifacts/`
+  แล้วยืนยันว่า `verify.ps1` ออกด้วย 0 บน tree ที่ commit แล้วและสะอาด

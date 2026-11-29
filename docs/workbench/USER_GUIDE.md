@@ -1,0 +1,186 @@
+# Formula Ultimate Workbench: User Guide
+
+Thai companion: `USER_GUIDE.th.md`
+
+The workbench is a browser app for running vehicle experiments on the
+project's existing Python models, reading the telemetry, tuning a setup and
+asking an AI assistant for help. Everything is done by clicking; no command
+line is needed after the start command.
+
+**Every result is Level-0.** Level-0 means a reduced-order or synthetic model
+run. It is useful for comparing setups with each other under the same model,
+seed and assumptions. It is **not** a lap-time prediction, not a real-circuit
+result and not a physical validation. The `Level-0` badge on every result says
+this, and the claim text of each study says what the model is.
+
+## 1. Start the workbench
+
+Requirements: Python 3.11 or newer, Node.js with `npm`, and the workbench
+Python extra (`python -m pip install -e ".[workbench]"`).
+
+From the repository root, in PowerShell 7:
+
+```
+pwsh -NoProfile -File scripts/run_workbench.ps1
+```
+
+`scripts/run_workbench.ps1` installs the UI packages when `ui/node_modules` is
+missing (`npm --prefix ui ci`), builds the UI (`npm --prefix ui run build`)
+and starts `python -m formula_ultimate.workbench` on `127.0.0.1`. Open
+`http://127.0.0.1:8765/` in Edge or another modern browser. Stop with Ctrl+C.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `-Port` | `8765` | TCP port of the server |
+| `-DataDir` | `artifacts/workbench` | where runs, setups, sweeps and optimizations are stored |
+| `-SkipInstall` | off | do not run `npm ci` |
+| `-SkipBuild` | off | reuse the existing `ui/dist/` |
+
+The server binds to `127.0.0.1` only, so other computers cannot reach it.
+Runs and setups persist in the data directory; a restart shows earlier work.
+
+Exit codes of the script: 2 bad port, 3 `npm` or `python` missing, 4
+`-SkipBuild` without a built UI, 5 FastAPI or uvicorn missing; otherwise the
+exit code of the failing npm or server command.
+
+## 2. The screen
+
+The layout follows the familiar parametric CAD pattern:
+
+- **Top:** application menu, quick-access bar, and the workspace switcher
+  (Setup, Circuit, Simulate, Results, AI Tune). The ribbon below shows the
+  command groups of the active workspace.
+- **Left:** browser tree with vehicle parameter groups, circuit, studies and
+  runs.
+- **Centre:** viewport with a view cube and a navigation bar.
+- **Right:** property panel with the study selector and the parameter form.
+- **Bottom:** Telemetry, Residuals, Console and Replay tabs, then the timeline
+  and the status bar (run status, seed, model version, result hash).
+
+Drag the splitters to resize the browser tree, the property panel and the
+bottom panel.
+
+| Key | Action (only when the focus is not in a text field) |
+|---|---|
+| `R` | start a run with the current parameters |
+| `Esc` | stop the current run |
+| `F` | fit the view |
+
+## 3. Studies
+
+Pick a study in the **Study** selector of the property panel.
+
+| Study | Model | Primary metric |
+|---|---|---|
+| `full_race` | reduced-order full-race completion on a published race distance | `race_time_s` (s) |
+| `digital_race` | synthetic multi-lap strategy race with seeded reliability draws | `race_time_s` (s) |
+| `corridor_lap` | closed-loop lap on a synthetic corridor | `lap_time_s` (s) |
+
+Every parameter shows its SI unit next to the field. A value outside the
+allowed range shows a red message under the field and disables Run until it is
+fixed. OK applies the edited values; Cancel returns to the last applied ones.
+
+## 4. Workspaces
+
+### Setup
+
+Save the current parameter values as a named setup, and load a saved setup
+back into the form. Saved setups are stored on the server and listed with a
+diff against the current values. The ribbon groups are Study, Vehicle and
+Setups.
+
+### Circuit
+
+Shows the circuit catalogue (10 circuits with lap length and race laps) and
+the synthetic corridors. For `corridor_lap` runs the track map draws the
+corridor and the car's path coloured by speed. Switch between the 2D map and
+the 3D view; the timeline moves the car along the path.
+
+The real-circuit catalogue has no centreline geometry, so closed-loop laps run
+only on synthetic corridors.
+
+### Simulate
+
+Run (`Run ▶` or `R`) and Stop (`Stop ■` or `Esc`) the selected study. The
+status bar shows `queued`, `running`, then `completed`, `failed` or `invalid`.
+A physics or numerical failure is shown with its error message; it is never
+hidden. Each run appears in the run history.
+
+The sweep panel (1D or 2D sweep) varies one or two parameters over a grid (at
+most 400 points) and shows the primary metric of each point as a heatmap.
+
+### Results
+
+Pick two or more runs to compare. The panel lists every metric with its unit
+and the change from the first run, and overlays the telemetry channels.
+
+### AI Tune
+
+- **Optimizer:** choose variables and their bounds inside the study bounds,
+  set a budget and a seed, and start. It shows live progress, the baseline and
+  the best setup found; the same request gives the same best setup. Apply the
+  best setup to the form to run it yourself.
+- **Explain run:** the assistant explains the selected run and proposes
+  parameter changes. Suggestions are untested until you run them; applying a
+  suggestion only fills the form.
+- **AI chat:** pick a provider and an optional model, then ask in plain
+  language. The assistant can call every workbench tool (list studies, start
+  runs, read telemetry, compare, save setups, sweep, optimize). Each tool call
+  is shown as a card with its arguments and result, and every run the AI
+  starts appears in the run history with the same Level-0 badge. Stop cancels
+  the request. A request that may start more than 20 runs asks first. The
+  label on every answer shows which provider answered.
+
+## 5. Bottom panel
+
+- **Telemetry:** charts of the run channels (for example `speed_mps`,
+  `remaining_energy_j`) with one shared cursor.
+- **Residuals:** conservation residuals; values out of tolerance are
+  highlighted.
+- **Console:** messages from the app and the server.
+- **Replay:** the replay metadata (seed, model version) and `result_sha256`.
+  The same parameters and seed always give the same hash.
+
+## 6. Assistant settings
+
+The assistant reads its configuration from environment variables only, set
+before running the start script. Keys are never written to files, logs, run
+records or HTTP responses.
+
+| Variable | Meaning |
+|---|---|
+| `FU_ASSISTANT_PROVIDER` | `fake`, `anthropic`, `openai`, `gemini` or `openai_compatible` |
+| `ANTHROPIC_API_KEY` | key for `anthropic` (default model `claude-sonnet-5-5`) |
+| `OPENAI_API_KEY` | key for `openai` |
+| `GEMINI_API_KEY` or `GOOGLE_API_KEY` | key for `gemini` |
+| `FU_ASSISTANT_BASE_URL` | base URL of an OpenAI-format endpoint for `openai_compatible` |
+| `FU_ASSISTANT_API_KEY` | optional key for `openai_compatible` |
+| `FU_ASSISTANT_MODEL` | model name that overrides the provider default |
+
+`openai_compatible` works with any OpenAI-format endpoint, for example
+OpenRouter, Groq, Mistral, DeepSeek, xAI, Together, or a local Ollama,
+LM Studio or vLLM server (a local server may need no key).
+
+Without `FU_ASSISTANT_PROVIDER`, the workbench uses the first vendor with a
+key, in the order `anthropic`, `openai`, `gemini`, `openai_compatible`. The
+`fake` provider is offline and rule-based; it is meant for tests and offline
+demos and is always available. Example:
+
+```
+$env:FU_ASSISTANT_PROVIDER = 'fake'
+pwsh -NoProfile -File scripts/run_workbench.ps1
+```
+
+With no provider configured, the assistant answers HTTP 503 and names the key
+variables to set. Providers that are not configured are disabled in the
+picker, and their label shows which variable to set.
+
+## 7. Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Script exits 5 | `python -m pip install -e ".[workbench]"` |
+| Script exits 3 | install Node.js or Python and add it to PATH |
+| Port already in use | `-Port 8800` |
+| Assistant 503 | set a key variable from section 6, or `FU_ASSISTANT_PROVIDER=fake` |
+| A run is `invalid` or `failed` | read the error in the status bar and Console; the model rejected the inputs or hit a numerical limit |

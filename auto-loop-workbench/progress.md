@@ -903,3 +903,31 @@ Open and resolved problem reports for workbench work. Format:
   what they find. `verify.ps1` stops at Gate 3 until row 319 exists, so run
   Gate 5 directly as above; if that is not possible, do row 319 (start
   script and user guide) first so verify reaches Gate 5, and record why.
+
+### Work 332: start script and user guide (plan row 319, first half), Completed
+
+- Done: `scripts/run_workbench.ps1` (npm ci when needed, `npm --prefix ui run build`,
+  FastAPI check, `python -m formula_ultimate.workbench --host 127.0.0.1 ...
+  --static-dir ui/dist`; exit codes 2/3/4/5), new
+  `tests/test_workbench_start_script.py` (9 tests), and the bilingual
+  `docs/workbench/USER_GUIDE.md` / `USER_GUIDE.th.md`.
+- Order: row 319 before row 318, because `verify.ps1` stopped at Gate 3 on the
+  missing hand-in files and a separate Gate 5 script needed approval. With
+  them in place the full `verify.ps1` reached Gate 5, and all six e2e specs
+  passed on Edge, so row 318 needed no code fix (evidence in the Work 332
+  result).
+- Who: Codex wrote the script and test (`artifacts/codex332_task.md`, log
+  `.loop/codex/20261129-173404.log`). Claude reviewed and fixed `Write-Error`
+  + `exit N` under `ErrorActionPreference Stop` (it throws, exit 1) with a
+  `Stop-Workbench` helper and a test; Claude wrote the guide.
+- Gates: full `verify.ps1` exit 0, `ALL GATES PASSED`: 1 PASS, 2 `Ran 1307
+  tests` `OK (skipped=11)`, 3 `Ran 23 tests` `OK`, 4 build OK and `116 passed`,
+  5 `6 passed`. `-RegressionOnly` exit 0 after the docs.
+- Problems: `pwsh -File <own script>` and Bash commands with `echo "$?"` or
+  `| grep -v` needed approval; `pwsh -NoProfile -File auto-loop-workbench/verify.ps1 > file 2>&1`
+  works, then read the file with the Grep tool.
+- Bugs: none opened (the exit-code defect was caught before commit).
+- Next: rest of plan row 319: demo setups (e.g. saved through the API into a
+  documented demo data dir, or a seeded script under `scripts/`) and
+  screenshots under `artifacts/`, then confirm `verify.ps1` exits 0 on the
+  clean committed tree.
