@@ -45,6 +45,24 @@ class WorkbenchStartScriptTests(unittest.TestCase):
         self.assertIn("$ErrorActionPreference = 'Stop'", self.script_text)
         self.assertNotIn("Write-Error", self.script_text)
 
+    def test_app_mode_opens_edge_app_window_on_loopback(self):
+        # Work 333: -App opens a standalone Edge window on the local server.
+        self.assertIn("[switch]$App", self.script_text)
+        self.assertIn("--app=$Url", self.script_text)
+        self.assertIn('$Url = "http://127.0.0.1:$Port/"', self.script_text)
+        self.assertIn("edge-app-profile", self.script_text)
+        self.assertIn("--user-data-dir=", self.script_text)
+
+    def test_app_mode_waits_for_health_and_stops_server_on_close(self):
+        self.assertIn("api/health", self.script_text)
+        self.assertIn("finally", self.script_text)
+        self.assertIn("taskkill.exe /PID $Server.Id /T /F", self.script_text)
+        self.assertIn("Get-AppEdgeProcesses", self.script_text)
+
+    def test_app_mode_documents_new_exit_codes(self):
+        self.assertRegex(self.script_text, r"(?m)Stop-Workbench .*msedge.*['\"] 6$")
+        self.assertRegex(self.script_text, r"(?m)Stop-Workbench .*server.*['\"] 7$")
+
     def test_powershell_parse(self):
         pwsh = shutil.which("pwsh")
         if pwsh is None:

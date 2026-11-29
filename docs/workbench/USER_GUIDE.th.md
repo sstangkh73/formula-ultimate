@@ -42,6 +42,43 @@ setups ถูกเก็บถาวรใน data directory เมื่อเ
 4 ใช้ `-SkipBuild` แต่ยังไม่มี UI ที่ build แล้ว, 5 ไม่มี FastAPI หรือ uvicorn;
 นอกจากนั้นคือ exit code ของคำสั่ง npm หรือเซิร์ฟเวอร์ที่ล้มเหลว
 
+### เปิดเป็นโปรแกรมบนเดสก์ท็อป (ไม่มีแท็บเบราว์เซอร์)
+
+สร้างไอคอนบน Desktop ครั้งเดียว:
+
+```
+pwsh -NoProfile -File scripts/install_workbench_shortcut.ps1
+```
+
+ดับเบิลคลิก **Formula Ultimate Workbench** บน Desktop แล้ว workbench จะเปิดใน
+หน้าต่างของตัวเอง ไม่มีแถบที่อยู่หรือแท็บ ปิดหน้าต่างแล้วเซิร์ฟเวอร์หยุดเอง สั่งจาก
+terminal ก็ได้ด้วย `pwsh -NoProfile -File scripts/run_workbench.ps1 -App`
+
+`-App` ทำงานดังนี้:
+
+- build UI ใหม่เฉพาะเมื่อไม่มี `ui/dist/index.html` หรือไฟล์นั้นเก่ากว่าซอร์สของ
+  UI การเปิดครั้งต่อไปจึงเร็ว
+- เซิร์ฟเวอร์รันเบื้องหลังบน `127.0.0.1` output อยู่ใน
+  `<DataDir>/logs/server.out.log` และ `server.err.log`
+- หน้าต่างคือหน้าต่างแอปของ Microsoft Edge ที่มี profile ของตัวเองใน
+  `<DataDir>/edge-app-profile` แยกจาก Edge ปกติของคุณ
+- ถ้ามีเซิร์ฟเวอร์ workbench ตอบอยู่แล้วบนพอร์ตนั้น หน้าต่างจะใช้ตัวนั้นและไม่ปิดมัน
+- error แสดงเป็น popup เพราะ shortcut ซ่อน console
+
+exit code เพิ่มเติมในโหมด `-App`: 6 ไม่พบ Edge, 7 เซิร์ฟเวอร์หยุดระหว่างเริ่ม
+หรือไม่ตอบภายใน 60 s (ดู `server.err.log`)
+
+shortcut เริ่มนอก terminal จึงไม่เห็น key ที่ตั้งด้วย `$env:...` ใน terminal ถ้า
+จะใช้ผู้ช่วยของ vendor จาก shortcut ให้เก็บ key เป็นตัวแปรสภาพแวดล้อมของผู้ใช้
+(เก็บใน profile ผู้ใช้ Windows ไม่ใช่ใน repository) แล้ว sign out แล้ว sign in
+ใหม่ หรือเริ่ม Explorer ใหม่:
+
+```
+[Environment]::SetEnvironmentVariable('ANTHROPIC_API_KEY', '<your key>', 'User')
+```
+
+ลบออกด้วยคำสั่งเดียวกันโดยใช้ `$null` เป็นค่า
+
 ## 2. หน้าจอ
 
 ผังหน้าจอตามรูปแบบโปรแกรม CAD แบบ parametric ที่คุ้นเคย:

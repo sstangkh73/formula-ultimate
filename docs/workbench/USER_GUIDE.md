@@ -43,6 +43,45 @@ Exit codes of the script: 2 bad port, 3 `npm` or `python` missing, 4
 `-SkipBuild` without a built UI, 5 FastAPI or uvicorn missing; otherwise the
 exit code of the failing npm or server command.
 
+### Open it as a desktop program (no browser tabs)
+
+Create a desktop icon once:
+
+```
+pwsh -NoProfile -File scripts/install_workbench_shortcut.ps1
+```
+
+Double-click **Formula Ultimate Workbench** on the Desktop. The workbench
+opens in its own window with no address bar or tabs. Closing the window
+stops the server. The same works from a terminal with
+`pwsh -NoProfile -File scripts/run_workbench.ps1 -App`.
+
+How `-App` works:
+
+- The UI is rebuilt only when `ui/dist/index.html` is missing or older than
+  the UI sources, so later starts are fast.
+- The server runs in the background on `127.0.0.1`. Its output goes to
+  `<DataDir>/logs/server.out.log` and `server.err.log`.
+- The window is a Microsoft Edge app window with its own profile in
+  `<DataDir>/edge-app-profile`, separate from your normal Edge.
+- If a workbench server already answers on the port, the window uses it and
+  leaves it running.
+- Errors are shown in a popup, because the shortcut hides the console.
+
+Extra exit codes in `-App` mode: 6 Edge not found, 7 the server stopped
+while starting or did not answer within 60 s (see `server.err.log`).
+
+The shortcut starts outside your terminal, so it does not see keys set with
+`$env:...` in a terminal. To use a vendor assistant from the shortcut, store
+the key as a user environment variable (it is kept in your Windows user
+profile, not in the repository), then sign out and in, or restart Explorer:
+
+```
+[Environment]::SetEnvironmentVariable('ANTHROPIC_API_KEY', '<your key>', 'User')
+```
+
+Remove it again with the same command and `$null` as the value.
+
 ## 2. The screen
 
 The layout follows the familiar parametric CAD pattern:
