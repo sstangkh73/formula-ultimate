@@ -21,6 +21,9 @@ class RepositoryContractTests(unittest.TestCase):
             # Work 321: third-party package Markdown under ui/node_modules is not
             # maintained project documentation (problem report 312).
             "node_modules",
+            # Work 326: Playwright output (error-context.md and reports) is generated.
+            "playwright-report",
+            "test-results",
             "runs",
         }
         english_documents = sorted(
