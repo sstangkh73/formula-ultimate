@@ -25,6 +25,18 @@ describe('residual helpers', () => {
     expect(rows.find((row) => row.name === 'total_residual_j')?.state).toBe('within');
   });
 
+  it('judges a residual list by its worst element', () => {
+    const rows = collectResiduals({
+      ...base,
+      residuals: { ok_j: [1e-7, -2e-7], bad_j: [0, -5], broken_j: [0, 'NaN'], empty_j: [] },
+    } as unknown as RunRecord);
+    const row = (name: string) => rows.find((r) => r.name === name);
+    expect(row('ok_j')).toMatchObject({ value: -2e-7, state: 'within', count: 2 });
+    expect(row('bad_j')).toMatchObject({ value: -5, state: 'out_of_tolerance' });
+    expect(row('broken_j')).toMatchObject({ value: null, state: 'non_finite' });
+    expect(row('empty_j')).toMatchObject({ value: null, state: 'not_applicable' });
+  });
+
   it('handles missing residuals', () => {
     expect(collectResiduals(base)).toEqual([]);
   });

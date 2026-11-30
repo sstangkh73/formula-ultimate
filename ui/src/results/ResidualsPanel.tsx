@@ -22,7 +22,7 @@ export function ResidualsPanel({ record }: { record: RunRecord | null }) {
                   data-state={row.state}
                   className={row.state === 'out_of_tolerance' || row.state === 'non_finite' ? 'fu-residual-bad' : ''}
                 >
-                  <td>{row.name}</td>
+                  <td>{row.name}{row.count ? ` (largest of ${row.count})` : ''}</td>
                   <td className="fu-num">{formatValue(row.value)}</td>
                   <td>{row.unit}</td>
                   <td className="fu-num">{formatValue(row.tolerance)}</td>
