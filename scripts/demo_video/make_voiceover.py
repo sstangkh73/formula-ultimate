@@ -6,6 +6,7 @@ Reads the key from ELEVENLABS_API_KEY only; never prints or stores it.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -78,7 +79,8 @@ def main() -> None:
         filters.append("[0:v]fps=25[v]")
     labels: list[str] = []
     for index, scene in enumerate(scenes):
-        clip = voice_dir / f"{index:02d}_{scene['name']}.mp3"
+        digest = hashlib.sha256(scene["text"].encode("utf-8")).hexdigest()[:12]
+        clip = voice_dir / f"{scene['name']}_{digest}.mp3"
         tts(scene["text"], clip, key)
         length = ffprobe_duration(clip)
         room = scene["end_s"] - scene["start_s"]
@@ -97,7 +99,7 @@ def main() -> None:
 
     command = [
         "ffmpeg", "-y", *inputs, "-filter_complex", ";".join(filters),
-        "-map", "[v]", "-map", "[aout]", "-r", "25",
+        "-map", "[v]", "-map", "[aout]", "-r", "25", "-t", f"{scenes[-1]['end_s'] + 0.5:.2f}",
         "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(output),
     ]

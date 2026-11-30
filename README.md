@@ -18,6 +18,68 @@ component technologies that minimize total race time for each race environment,
 beat fairly optimized conventional baselines, and retain their advantage when
 evaluated at progressively stronger levels of physics fidelity.
 
+## Formula Ultimate Workbench (STEM2Connect AI Hackathon)
+
+The Workbench is a local, CAD-style app for learning and experimenting with
+vehicle physics. Load a car, change one thing such as downforce or fuel, run
+it, and compare the results. It includes four Level-0 studies, setups,
+parameter sweeps, an optimizer, 3D views, and an AI agent that can call the
+workbench's own tools. Track: Education.
+
+### Run it
+
+Requirements: Python 3.11 or newer, Node.js with `npm`, Git and PowerShell 7.
+Built and tested on Windows 11.
+
+```powershell
+git clone https://github.com/sstangkh73/formula-ultimate.git
+cd formula-ultimate
+python -m pip install -e ".[workbench]"
+$env:FU_ASSISTANT_PROVIDER='fake'
+pwsh -NoProfile -File scripts/run_workbench.ps1
+```
+
+Open `http://127.0.0.1:8765/`. In **Setup**, choose **Demo Level-0 car**; in
+**Simulate**, press **Run**. Set **Downforce area** to `0`, run again, and
+compare the two runs in **Results**. The `fake` provider needs no API key: it
+is a rule-based test provider, not a live language model. See the
+[user guide](docs/workbench/USER_GUIDE.md).
+
+### AI tools and attribution
+
+- **OpenAI Codex** wrote most of the Workbench code in an automated loop.
+- **Anthropic Claude (Claude Code)** wrote specifications and acceptance
+  tests, reviewed and fixed code, wrote documentation, made commits, scripted
+  the demo video and helped draft the submission.
+- **ElevenLabs** generated the English voice-over of the demo video.
+- **Integrated agent:** supports Anthropic, OpenAI, Gemini and
+  OpenAI-compatible providers. The owner's OpenAI account had no API credits,
+  so the demo uses the `fake` provider; its tool calls and runs are real. API
+  keys are stored locally and sent to the provider you choose.
+- The project owner set the goal and product direction, made the key
+  decisions, tried the app and reported problems.
+
+### Credits
+
+Python, FastAPI, Uvicorn, NumPy, HTTPX, the Anthropic and OpenAI Python SDKs,
+React, three.js, lucide-react, TypeScript, Vite, Vitest, Testing Library,
+jsdom and Playwright. FFmpeg was used for the video. The demo car and its 3D
+model are original and synthetic.
+
+### Prior work
+
+The repository started on 23 August 2026, before the hackathon began on
+11 October 2026. It already held the research code, including the race,
+digital race and corridor physics the Workbench uses, and research on vehicle
+generation continued in October. The Workbench was built from 28 to 30
+November 2026, including its API, interface, agent, vehicle files and the new
+downforce-and-fuel lap model.
+
+### Limits
+
+All results are Level-0: reduced-order or synthetic, useful for comparing
+ideas and not validated against a real car.
+
 ## Primary Research Question
 
 Under a versioned Formula One-derived race and energy protocol, where all

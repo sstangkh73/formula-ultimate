@@ -18,6 +18,60 @@ dimension, powertrain, การจัดวางล้อ, รูปทรง�
 แต่ละ race environment ชนะ conventional baseline ที่ปรับแต่งอย่างยุติธรรม
 และยังคงข้อได้เปรียบเมื่อประเมินด้วยฟิสิกส์ที่มี fidelity สูงขึ้นได้หรือไม่
 
+## Formula Ultimate Workbench (STEM2Connect AI Hackathon)
+
+Workbench คือโปรแกรมแบบ CAD ที่รันบนเครื่องของผู้ใช้ สำหรับเรียนรู้และทดลองฟิสิกส์
+ของรถ โหลดรถ เปลี่ยนค่าหนึ่งอย่าง เช่น แรงกดหรือน้ำมัน รัน แล้วเปรียบเทียบผล มี
+study ระดับ Level-0 สี่แบบ, setups, parameter sweep, optimizer, มุมมอง 3D และ
+AI agent ที่เรียกเครื่องมือของ workbench ได้ Track: Education
+
+### วิธีรัน
+
+ต้องมี Python 3.11 ขึ้นไป, Node.js พร้อม `npm`, Git และ PowerShell 7 สร้างและทดสอบ
+บน Windows 11
+
+```powershell
+git clone https://github.com/sstangkh73/formula-ultimate.git
+cd formula-ultimate
+python -m pip install -e ".[workbench]"
+$env:FU_ASSISTANT_PROVIDER='fake'
+pwsh -NoProfile -File scripts/run_workbench.ps1
+```
+
+เปิด `http://127.0.0.1:8765/` ใน **Setup** เลือก **Demo Level-0 car** แล้วใน
+**Simulate** กด **Run** ตั้ง **Downforce area** เป็น `0` รันอีกครั้ง แล้วเปรียบเทียบ
+สองรันใน **Results** provider `fake` ไม่ต้องใช้ API key เป็น test provider แบบใช้กฎ
+ไม่ใช่โมเดลภาษาจริง ดู[คู่มือผู้ใช้](docs/workbench/USER_GUIDE.th.md)
+
+### เครื่องมือ AI และการให้เครดิต
+
+- **OpenAI Codex** เขียนโค้ดส่วนใหญ่ของ Workbench ใน loop อัตโนมัติ
+- **Anthropic Claude (Claude Code)** เขียนข้อกำหนดและ acceptance test ตรวจและแก้โค้ด
+  เขียนเอกสาร ทำ commit เขียนสคริปต์คลิปเดโม และช่วยร่างข้อความส่งงาน
+- **ElevenLabs** สร้างเสียงพากย์อังกฤษของคลิปเดโม
+- **agent ในโปรแกรม:** รองรับ Anthropic, OpenAI, Gemini และ provider ที่เข้ากันได้กับ
+  OpenAI บัญชี OpenAI ของเจ้าของไม่มีเครดิต API เดโมจึงใช้ provider `fake` โดย tool
+  call และรันเป็นของจริง API key เก็บบนเครื่องและถูกส่งให้ provider ที่เลือก
+- เจ้าของโครงการกำหนดเป้าหมายและทิศทาง ตัดสินใจเรื่องสำคัญ ลองใช้โปรแกรมและแจ้งปัญหา
+
+### Credits
+
+Python, FastAPI, Uvicorn, NumPy, HTTPX, Anthropic และ OpenAI Python SDK, React,
+three.js, lucide-react, TypeScript, Vite, Vitest, Testing Library, jsdom และ
+Playwright ใช้ FFmpeg ทำคลิป รถเดโมและโมเดล 3D เป็นงานต้นฉบับแบบสังเคราะห์
+
+### งานที่มีมาก่อน
+
+repository เริ่มเมื่อ 23 สิงหาคม 2026 ก่อน hackathon เริ่มวันที่ 11 ตุลาคม 2026 และมี
+โค้ดวิจัยอยู่แล้ว รวมถึงฟิสิกส์ race, digital race และ corridor ที่ Workbench ใช้
+งานวิจัยการสร้างรถดำเนินต่อในเดือนตุลาคม Workbench สร้างระหว่าง 28 ถึง 30 พฤศจิกายน
+2026 รวมถึง API, หน้าจอ, agent, ไฟล์รถ และแบบจำลองรอบสนามใหม่ที่มีแรงกดและน้ำมัน
+
+### ข้อจำกัด
+
+ผลทั้งหมดเป็น Level-0: แบบลดรูปหรือสังเคราะห์ ใช้เปรียบเทียบแนวคิด และยังไม่ผ่าน
+การยืนยันกับรถจริง
+
 ## คำถามวิจัยหลัก
 
 ภายใต้ race และ energy protocol ที่อ้างอิง Formula One และมี version ซึ่งกำหนด

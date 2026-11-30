@@ -47,7 +47,7 @@ goes to the gitignored `artifacts/demo-video/` folder.
    ```
 
    `ffmpeg` and `ffprobe` must be on PATH. Voice clips are cached in
-   `artifacts/demo-video/out/voice/`; delete it when the narration changes.
+   `artifacts/demo-video/out/voice/` by narration text.
 
 ## Limits
 

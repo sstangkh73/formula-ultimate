@@ -46,7 +46,7 @@
    ```
 
    ต้องมี `ffmpeg` และ `ffprobe` ใน PATH คลิปเสียงถูกเก็บไว้ที่
-   `artifacts/demo-video/out/voice/` ให้ลบเมื่อแก้คำพากย์
+   `artifacts/demo-video/out/voice/` ตามข้อความพากย์
 
 ## ข้อจำกัด
 

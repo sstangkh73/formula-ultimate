@@ -339,11 +339,11 @@ test('demo', async ({ page }) => {
   // ---- AI -------------------------------------------------------------------------
   if (full) {
     await card(page, { kicker: 'Built-in AI agent', title: 'The AI works the workbench for you',
-      bullets: ['Every internal capability is a tool: runs, setups, sweeps, optimizer, compare', 'A bounded agent loop: at most 12 tool calls and 50 runs per request', 'Any provider: Anthropic, OpenAI, Gemini, or any OpenAI-compatible endpoint', 'API keys stay on your machine'] });
-    await scene(page, 'ai-concept', 'Now the AI. Every capability of the workbench is exposed as a tool: starting runs, saving setups, sweeps, the optimizer and comparisons. The assistant runs a bounded agent loop, at most twelve tool calls and fifty runs per request, with any provider you like. Your keys never leave your machine.');
+      bullets: ['Every internal capability is a tool: runs, setups, sweeps, optimizer, compare', 'A bounded agent loop: at most 12 tool calls and 50 runs per request', 'Connect Anthropic, OpenAI, Gemini, or an OpenAI-compatible endpoint', 'Keys are stored locally and sent to the provider you choose', 'This video uses the built-in rule-based test provider, not a live model'] });
+    await scene(page, 'ai-concept', 'Now the AI. The assistant uses workbench tools to start runs, save setups, sweep, optimize and compare, with limits on every request. It supports several AI providers. This recording uses our built-in rule-based test provider, not a live language model. The runs are real.');
     await uncard(page);
   }
-  await tag(page, 'Built-in AI agent');
+  await tag(page, 'AI agent: rule-based test provider, not a live model');
   await scene(page, 'ai-ask', 'Just ask in plain language.', async () => {
     await id(page, 'assistant-provider-select').selectOption('fake');
     await ring(page, id(page, 'assistant-chat-input'));
@@ -383,8 +383,8 @@ test('demo', async ({ page }) => {
       bullets: ['Reduced-order or synthetic models: fast, transparent, comparable', 'Good for comparing ideas under the same assumptions', 'Not a lap-time prediction, not a validated real car', 'The label is on every result, so nobody is misled'] });
     await scene(page, 'level0', 'One more thing: honesty. Every result is labelled Level-0. These are reduced-order, synthetic models. They are fast and transparent, and great for comparing ideas under the same assumptions. They are not a lap-time prediction for a real car, and the workbench never pretends they are.');
     await card(page, { kicker: 'Try it', title: 'One click to start',
-      bullets: ['Double-click the desktop icon: it opens as its own app window', 'Runs locally on 127.0.0.1, no account, no cloud', 'Bilingual user guide, English and Thai', 'Open source under the MIT licence'] });
-    await scene(page, 'try', 'Getting started takes one double-click. The workbench opens as its own desktop window, runs locally with no account or cloud, ships with a bilingual user guide, and it is open source under the MIT licence.');
+      bullets: ['Double-click the desktop icon: it opens as its own app window', 'Simulation runs locally on 127.0.0.1', 'Bilingual user guide, English and Thai', 'Open source under the MIT licence'] });
+    await scene(page, 'try', 'Getting started takes one double-click. The workbench opens as its own desktop window, runs the simulation locally, ships with a bilingual user guide, and it is open source under the MIT licence.');
   } else {
     await tag(page, 'Honest by design');
     await scene(page, 'honesty', 'And every result is labelled Level-0, so you always know what the model can and cannot claim.', async () => {
@@ -395,7 +395,7 @@ test('demo', async ({ page }) => {
   await ring(page, null);
   await card(page, { kicker: 'STEM2Connect AI Hackathon', title: 'Formula Ultimate Workbench',
     lines: ['Open source. Physics first. AI on your side.'],
-    pills: ['MIT licence', 'Level-0 physics', 'Any AI provider', 'CAD-style UI'] });
+    pills: ['MIT licence', 'Level-0 physics', 'AI agent tools', 'CAD-style UI'] });
   await caption(page, '');
   await scene(page, 'end', 'Formula Ultimate Workbench. Open source. Physics first. AI on your side.');
   await page.waitForTimeout(1500);
